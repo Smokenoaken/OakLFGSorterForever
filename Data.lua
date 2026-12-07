@@ -49,8 +49,16 @@ function Oak.Matches(result, filters)
     if not result.hasSelf then
         if filters.kind ~= "All" and filters.kind ~= result.kind then return false end
         if filters.kind == "Player" then
-            local role = filters.playerRole
-            if role and role ~= "ALL" and (result.roles[role] or 0) == 0 then return false end
+            if filters.playerRoles and next(filters.playerRoles) then
+                local matchesRole = false
+                for role in pairs(filters.playerRoles) do
+                    if (result.roles[role] or 0) > 0 then
+                        matchesRole = true
+                        break
+                    end
+                end
+                if not matchesRole then return false end
+            end
         elseif filters.roles then
             for role in pairs(filters.roles) do
                 if result.roles[role] ~= nil then

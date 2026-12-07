@@ -1,4 +1,3 @@
-- Added Need Tank, Need Healer, and Need DPS filters using Blizzard's reported remaining role slots.
-- Combine group conditions such as Has Tank and Need Healer; groups must match every selected condition.
-- Players retain independent Any role, Tank, Healer, and DPS filters. Switching views preserves each selection.
-- Clear filters resets both player and group role selections.
+- Select multiple player roles to find players advertising any selected role, such as Healer or DPS.
+- Player role selections remain independent of group filters and are retained when switching views.
+- Any role and Clear filters reset the selected player roles.

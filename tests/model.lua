@@ -111,17 +111,25 @@ opposite.memberCounts = { TANK_REMAINING = 1, HEALER_REMAINING = 0 }
 filters.roles = { HEALER = true, TANK_REMAINING = true }
 check(Oak.Matches(opposite, filters) and not Oak.Matches(group, filters), "has healer and needs tank")
 check(Oak.Matches(self, filters), "own listing preserved with combined filters")
-filters.kind, filters.playerRole = "Player", "TANK"
+filters.kind, filters.playerRoles = "Player", { TANK = true }
 check(Oak.Matches(solo, filters), "player tank ignores group need and has filters")
-filters.playerRole = "HEALER"
+filters.playerRoles = { HEALER = true }
 check(Oak.Matches(solo, filters), "player healer uses advertised roles")
-filters.playerRole = "DAMAGER"
+filters.playerRoles = { DAMAGER = true }
 check(not Oak.Matches(solo, filters), "player DPS excludes non-DPS")
 local dps = Oak.ReadResult(1)
 dps.roles = { TANK = 0, HEALER = 0, DAMAGER = 1 }
 check(Oak.Matches(dps, filters), "player DPS matches despite retained group conditions")
 check(not Oak.Matches(group, filters), "player mode excludes groups")
-filters.playerRole = "ALL"
+filters.playerRoles.HEALER = true
+check(Oak.Matches(solo, filters) and Oak.Matches(dps, filters), "healer or DPS matches either advertised role")
+local tank = Oak.ReadResult(1)
+tank.roles = { TANK = 1, HEALER = 0, DAMAGER = 0 }
+check(not Oak.Matches(tank, filters), "healer or DPS excludes tank-only players")
+check(Oak.Matches(self, filters), "combined player roles preserve own listing")
+filters.playerRoles.HEALER = nil
+check(not Oak.Matches(solo, filters) and Oak.Matches(dps, filters), "removing healer retains DPS filter")
+filters.playerRoles = {}
 check(Oak.Matches(solo, filters) and Oak.Matches(dps, filters), "any player role")
 filters.kind = "Group"
 check(Oak.Matches(opposite, filters) and not Oak.Matches(group, filters), "returning to groups restores combined conditions")

@@ -30,9 +30,13 @@ local roleOrder = { "TANK", "HEALER", "DAMAGER", "TANK_REMAINING", "HEALER_REMAI
 function Oak.ShowRoleMenu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, menu)
         if Oak.filters.kind == "Player" then
-            for _, role in ipairs({ "ALL", "TANK", "HEALER", "DAMAGER" }) do
-                menu:CreateRadio(playerRoleLabels[role], function() return Oak.filters.playerRole == role end, function()
-                    Oak.filters.playerRole = role
+            menu:CreateRadio("Any role", function() return not next(Oak.filters.playerRoles) end, function()
+                wipe(Oak.filters.playerRoles)
+                Oak.Refilter()
+            end)
+            for _, role in ipairs(Oak.roles) do
+                menu:CreateCheckbox(playerRoleLabels[role], function() return Oak.filters.playerRoles[role] end, function()
+                    Oak.filters.playerRoles[role] = not Oak.filters.playerRoles[role] or nil
                     Oak.Refilter()
                 end)
             end
@@ -447,7 +451,8 @@ function Oak.BuildUI()
     frame.role = Button(frame, "Any role", 264, 236, -76, Oak.ShowRoleMenu)
     Dropdown(frame.role)
     frame.clearFilters = Button(frame, "Clear filters", 136, 508, -76, function()
-        Oak.filters.kind, Oak.filters.friendly, Oak.filters.playerRole = "All", false, "ALL"
+        Oak.filters.kind, Oak.filters.friendly = "All", false
+        wipe(Oak.filters.playerRoles)
         wipe(Oak.filters.roles)
         Oak.filters.zone, Oak.filters.myZone = nil, nil
         wipe(Oak.filters.classes); wipe(Oak.filters.armor)
@@ -604,8 +609,12 @@ function Oak.Render()
     frame.zone.label:SetText(Oak.filters.myZone and "My zone" or Oak.filters.zone or "All zones")
     for key, button in pairs(frame.kindButtons) do Selected(button, Oak.filters.kind == key) end
     if Oak.filters.kind == "Player" then
-        frame.role.label:SetText(playerRoleLabels[Oak.filters.playerRole])
-        Selected(frame.role, Oak.filters.playerRole ~= "ALL")
+        local selectedRoles = {}
+        for _, role in ipairs(Oak.roles) do
+            if Oak.filters.playerRoles[role] then selectedRoles[#selectedRoles + 1] = playerRoleLabels[role] end
+        end
+        frame.role.label:SetText(#selectedRoles == 0 and "Any role" or table.concat(selectedRoles, " or "))
+        Selected(frame.role, #selectedRoles > 0)
     else
         local selectedRoles = {}
         for _, role in ipairs(roleOrder) do

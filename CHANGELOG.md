@@ -1,3 +1,9 @@
+## 0.1.9
+
+- Select multiple player roles to find players advertising any selected role, such as Healer or DPS.
+- Player role selections remain independent of group filters and are retained when switching views.
+- Any role and Clear filters reset the selected player roles.
+
 ## 0.1.8
 
 - Added Need Tank, Need Healer, and Need DPS filters using Blizzard's reported remaining role slots.
