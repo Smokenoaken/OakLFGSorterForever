@@ -287,7 +287,7 @@ end
 local function OnWhisperSent(_, _, _, name)
     if Oak.ListingsLocked() or not Oak.results or not name then return end
     for _, result in ipairs(Oak.results) do
-        if Oak.ShortName(result.name) == Oak.ShortName(name) then
+        if Oak.ContactKey(result.name) == Oak.ContactKey(name) then
             Oak.MarkContact(result.name, "Whispered")
             Oak.Render()
             return

@@ -205,14 +205,15 @@ function Oak.ShortName(name) return name:match("^[^-]+") or name end
 
 -- People you whispered or invited, so the list can mark them for a while.
 local CONTACT_SECONDS = 2 * 60 * 60
-local function ContactKey(name) return Ambiguate and Ambiguate(name, "none") or name end
+-- Drops your own realm from a name and keeps others, so namesakes stay apart.
+function Oak.ContactKey(name) return Ambiguate and Ambiguate(name, "none") or name end
 
 function Oak.MarkContact(name, how)
-    Oak.char.contacts[ContactKey(name)] = { how = how, at = time() }
+    Oak.char.contacts[Oak.ContactKey(name)] = { how = how, at = time() }
 end
 
 function Oak.GetContact(name)
-    local contact = Oak.char.contacts[ContactKey(name)]
+    local contact = Oak.char.contacts[Oak.ContactKey(name)]
     if contact and time() - contact.at < CONTACT_SECONDS then return contact end
 end
 
