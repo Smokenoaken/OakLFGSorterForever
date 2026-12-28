@@ -447,7 +447,7 @@ local function BuildOptions(frame)
     end
     Heading(lower, "Role icons", -60)
     drawer.roleIcons = {}
-    for index, style in ipairs({ "blizzard", "outline" }) do
+    for index, style in ipairs({ "outline", "blizzard" }) do
         local button = Button(lower, style == "blizzard" and "Blizzard" or "Outline", 134, function()
             Oak.db.roleIcons = style
             Oak.ApplyLook()

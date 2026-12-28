@@ -1,6 +1,6 @@
 ## 0.2.1
 
-- Role icons can now use Blizzard's art or an outlined style. Choose in Options.
+- New outlined role icons. Switch back to Blizzard's icons in Options.
 
 ## 0.2.0
 

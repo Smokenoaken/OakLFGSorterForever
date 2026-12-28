@@ -274,13 +274,13 @@ check(whispered == 1, "row whisper uses that row's listing")
 local drawn, slot = {}, row.slots[1]
 slot.SetTexture = function(_, file) drawn.file, drawn.atlas = file, nil end
 slot.SetAtlas = function(_, atlas) drawn.atlas, drawn.file = atlas, nil end
-check(Oak.db.roleIcons == "blizzard", "Blizzard role icons by default")
+check(Oak.db.roleIcons == "outline", "outlined role icons by default")
 Oak.ShowOptions()
 local iconStyles = Oak.frame.drawers.options.roleIcons
-iconStyles.outline.scripts.OnClick(iconStyles.outline)
-check(Oak.db.roleIcons == "outline" and drawn.file == Oak.roleTextures.TANK and iconStyles.outline.active, "outlined role icons redraw at once")
 iconStyles.blizzard.scripts.OnClick(iconStyles.blizzard)
 check(Oak.db.roleIcons == "blizzard" and drawn.atlas == Oak.roleAtlases.TANK and iconStyles.blizzard.active, "Blizzard role icons redraw at once")
+iconStyles.outline.scripts.OnClick(iconStyles.outline)
+check(Oak.db.roleIcons == "outline" and drawn.file == Oak.roleTextures.TANK and iconStyles.outline.active, "outlined role icons redraw at once")
 Oak.ToggleDrawer("options", false)
 Oak.results[1].roles = { TANK = 2, HEALER = 5, DAMAGER = 12 }
 Oak.Refilter()

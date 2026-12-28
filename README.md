@@ -42,7 +42,7 @@ one is missing.
 - **Filters** holds zone, class, armor, new-player-friendly, and Group already has,
   which requires every role you pick. Active filters appear as tags; click one to
   remove it. Your own listing stays pinned.
-- Options switches the role icons between Blizzard's and outlined ones.
+- Options switches the role icons between outlined ones and Blizzard's.
 - Faded role icons are spots a group still needs. Listings larger than a party
   show role totals instead.
 - Whisper opens an unsent chat draft, or sends your saved whisper message right
