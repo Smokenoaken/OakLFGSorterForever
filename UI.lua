@@ -435,6 +435,10 @@ local function BuildFilters(frame)
     return drawer
 end
 
+local whisperExamples = {
+    Group = "Hi! {level} {class} {role} LFG {activity}",
+    Player = "Hey {name}, want to join us for {activity}? We need a {role}.",
+}
 local previews = {
     modern = { back = { 0.07, 0.09, 0.10 }, line = { 0.81, 0.84, 0.86 }, field = { 0.21, 0.25, 0.29 }, button = { 0.89, 0.68, 0.33 } },
     classic = { back = { 0.11, 0.07, 0.03 }, line = { 1, 0.82, 0.20 }, field = { 0.65, 0.48, 0.22 }, button = { 0.56, 0.12, 0.08 } },
@@ -549,10 +553,22 @@ local function BuildOptions(frame)
     drawer.whisper:SetPoint("TOPLEFT", MARGIN, -134)
     drawer.whisper:SetPoint("TOPRIGHT", -MARGIN, -134)
     drawer.whisper:SetText(Oak.db.whispers.Group)
-    drawer.whisper.placeholder:SetShown(drawer.whisper:GetText() == "")
+    -- Only offered while the box is empty, so it never replaces a message.
+    local example = Button(drawer.whisper, "Use example", 86, function()
+        drawer.whisper:SetText(whisperExamples[drawer.whisperKind])
+        drawer.whisper:SetCursorPosition(0)
+    end, { height = 20, size = 11 })
+    example:SetPoint("RIGHT", -4, 0)
+    drawer.whisperExample = example
+    local function ShowEmpty()
+        local empty = drawer.whisper:GetText() == ""
+        drawer.whisper.placeholder:SetShown(empty)
+        example:SetShown(empty)
+    end
+    ShowEmpty()
     drawer.whisper:SetScript("OnTextChanged", function(self)
         Oak.db.whispers[drawer.whisperKind] = self:GetText()
-        self.placeholder:SetShown(self:GetText() == "")
+        ShowEmpty()
     end)
     local help = Text(lower, 11, "dim")
     help:SetPoint("TOPLEFT", MARGIN, -165)
