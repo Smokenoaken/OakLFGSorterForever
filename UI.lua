@@ -294,36 +294,66 @@ local function MakeRow(parent, index)
     return row
 end
 
--- Filters can sit beside the window instead of covering it.
-function Oak.LayoutFilters()
-    local frame, docked = Oak.frame, Oak.db.dockFilters
-    local drawer = frame.drawers.filters
-    drawer:ClearAllPoints()
-    if docked then
-        drawer:SetPoint("TOPLEFT", frame, "TOPRIGHT", DOCK_GAP, 0)
-        drawer:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", DOCK_GAP, 0)
-        drawer:SetShown(not Oak.db.filtersClosed)
-    else
-        drawer:SetPoint("TOPRIGHT", 0, -37)
-        drawer:SetPoint("BOTTOMRIGHT")
-    end
-    -- Keep the docked panel on screen together with the window.
-    frame:SetClampRectInsets(0, docked and drawer:IsShown() and DRAWER_WIDTH + DOCK_GAP or 0, 0, 0)
+-- Picks the side of the window with room for a panel, or nil to open it over the list.
+local function PanelSide(frame)
+    local need, left, right = DRAWER_WIDTH + DOCK_GAP, frame:GetLeft(), frame:GetRight()
+    if not Oak.db.panelsBeside then return end
+    if not left or not right then return "right" end
+    local screen = UIParent:GetWidth() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+    if screen - right >= need then return "right" end
+    if left >= need then return "left" end
+    -- The game slides the window over to make room.
+    if screen >= WIDTH + need then return "right" end
 end
 
--- Drawers share the right side of the window; opening one closes the others.
--- Docked filters have their own place, so they stay out of this.
+local function OpenDrawer()
+    for _, drawer in pairs(Oak.frame.drawers) do
+        if drawer:IsShown() then return drawer end
+    end
+end
+
+function Oak.LayoutDrawers()
+    local frame = Oak.frame
+    -- An open panel keeps its side while the window moves.
+    frame:SetClampRectInsets(0, 0, 0, 0)
+    local side = PanelSide(frame)
+    Oak.panelSide = side
+    for _, drawer in pairs(frame.drawers) do
+        drawer:ClearAllPoints()
+        if side == "right" then
+            drawer:SetPoint("TOPLEFT", frame, "TOPRIGHT", DOCK_GAP, 0)
+            drawer:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", DOCK_GAP, 0)
+        elseif side == "left" then
+            drawer:SetPoint("TOPRIGHT", frame, "TOPLEFT", -DOCK_GAP, 0)
+            drawer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", -DOCK_GAP, 0)
+        else
+            drawer:SetPoint("TOPRIGHT", 0, -37)
+            drawer:SetPoint("BOTTOMRIGHT")
+        end
+    end
+    -- Keep an open panel on screen together with the window.
+    if side and OpenDrawer() then
+        local extra = DRAWER_WIDTH + DOCK_GAP
+        frame:SetClampRectInsets(side == "left" and -extra or 0, side == "right" and extra or 0, 0, 0)
+    end
+end
+
+-- Filters left open beside the window come back with it.
+function Oak.RestoreFilters()
+    if Oak.db.filtersOpen and not OpenDrawer() and PanelSide(Oak.frame) then Oak.frame.drawers.filters:Show() end
+    Oak.LayoutDrawers()
+end
+
+-- One panel is open at a time. Filters that were open return when another panel closes.
 function Oak.ToggleDrawer(name, open)
-    local drawers, docked = Oak.frame.drawers, Oak.db.dockFilters
+    local drawers = Oak.frame.drawers
     if open == nil then open = not drawers[name]:IsShown() end
     for key, drawer in pairs(drawers) do
-        if key == name then drawer:SetShown(open)
-        elseif not docked or key ~= "filters" and name ~= "filters" then drawer:Hide() end
+        if key ~= name then drawer:Hide() end
     end
-    if docked and name == "filters" then
-        Oak.db.filtersClosed = not open
-        Oak.LayoutFilters()
-    end
+    drawers[name]:SetShown(open)
+    if name == "filters" then Oak.db.filtersOpen = open end
+    Oak.RestoreFilters()
     Oak.SyncTutorial()
     Oak.Render()
 end
@@ -392,10 +422,9 @@ local function BuildFilters(frame)
         Oak.filters.friendly = not Oak.filters.friendly
         Oak.Refilter()
     end)
-    Add("dock", "Keep open beside the window", 270, 0, -414, function() return Oak.db.dockFilters end, function()
-        Oak.db.dockFilters = not Oak.db.dockFilters
-        Oak.db.filtersClosed = false
-        Oak.LayoutFilters()
+    Add("beside", "Open panels beside the window", 270, 0, -414, function() return Oak.db.panelsBeside end, function()
+        Oak.db.panelsBeside = not Oak.db.panelsBeside
+        Oak.LayoutDrawers()
         Oak.SyncTutorial()
         Oak.Render()
     end)
@@ -898,7 +927,7 @@ function Oak.Render()
             button:SetEnabled(filters.kind ~= "Player")
         end
         for _, check in pairs(drawer.checks) do check:Refresh() end
-        drawer.done:SetShown(not Oak.db.dockFilters)
+        drawer.done:SetShown(not Oak.panelSide)
         drawer.done.label:SetText("Show " .. Oak.groupCount + Oak.playerCount)
     end
     if frame.drawers.options:IsShown() then

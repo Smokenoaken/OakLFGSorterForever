@@ -244,7 +244,7 @@ Oak.frame = {
     search = { ClearFocus = function() focusCleared = true end },
 }
 GameTooltip = { Hide = function() end }
-Oak.LayoutFilters = function() end
+Oak.RestoreFilters = function() end
 Oak.db.tutorial = false
 Oak.OnShow()
 check(registered.LFG_LIST_SEARCH_RESULT_UPDATED and registered.PLAYER_REGEN_ENABLED, "events active while shown")

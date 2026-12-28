@@ -70,7 +70,9 @@ one is missing.
   Groups and players each have their own message.
 - Filters, category, activities, and sorting are saved per character. The last search
   runs again the first time you open the window. Search text is not kept.
-- Keep open beside the window, in the Filters panel, docks it to the right.
+- Filters, Options, and the listing panel share a place to the right of the window, or to
+  the left near the screen's right edge. They cover the list only when the screen is too
+  narrow, or when Open panels beside the window is off in the Filters panel.
 - Options includes the look, accent color, window size, whisper message, Blizzard's
   level filter, and an optional auto-open setting. Auto-open defaults off.
 

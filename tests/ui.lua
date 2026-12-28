@@ -14,6 +14,8 @@ function methods:SetSize(w,h) self.width,self.height=w,h end
 function methods:GetWidth() return self.width or 0 end
 function methods:SetParent(p) self.parent=p end
 function methods:GetParent() return self.parent end
+function methods:GetLeft() end
+function methods:GetRight() end
 function methods:IsVisible() return self.shown end
 function methods:SetWidth(w) self.width=w end
 function methods:SetHeight(h) self.height=h end
@@ -174,6 +176,9 @@ check(#Oak.frame.rows==9,"fixed nine-row pool")
 check(Oak.frame.width==800 and Oak.frame.height==594,"frame dimensions")
 check(Oak.frame.empty.text:find("Choose a category",1,true),"initial empty state")
 check(Oak.frame.events.LFG_LIST_SEARCH_RESULTS_RECEIVED,"visible events registered")
+check(Oak.db.panelsBeside and Oak.panelSide == "right" and not Oak.frame.drawers.filters:IsShown(), "panels open beside the window by default, filters start closed")
+Oak.db.panelsBeside = false
+Oak.LayoutDrawers()
 local drawers = Oak.frame.drawers
 local guide = Oak.tutorialPanel
 local function Press(key) guide[key].scripts.OnClick(guide[key]) end
@@ -244,23 +249,46 @@ drawers.options.looks.modern.scripts.OnClick()
 check(swatch:IsShown() and Oak.frame.category.point[2] == 14 and select(2, Oak.Color("accent")) > 0.8, "modern look restores accent")
 Oak.ToggleDrawer("filters")
 check(drawers.filters:IsShown() and not drawers.options:IsShown(), "opening one drawer closes the other")
-local dock = drawers.filters.checks.dock
-dock.scripts.OnClick(dock)
-check(Oak.db.dockFilters and drawers.filters.point[3] == "BOTTOMRIGHT" and not drawers.filters.done:IsShown(), "filters dock beside the window")
+local beside = drawers.filters.checks.beside
+beside.scripts.OnClick(beside)
+check(Oak.db.panelsBeside and drawers.filters.point[3] == "BOTTOMRIGHT" and not drawers.filters.done:IsShown(), "panels open beside the window")
 Oak.ToggleDrawer("options", true)
-check(drawers.filters:IsShown() and drawers.options:IsShown(), "docked filters stay open next to a drawer")
+check(not drawers.filters:IsShown() and drawers.options:IsShown() and drawers.options.point[3] == "BOTTOMRIGHT", "other panels take the same place")
 Oak.ToggleDrawer("options", false)
+check(drawers.filters:IsShown(), "filters return when another panel closes")
 Oak.StartTutorial()
-check(guide:IsShown() and drawers.filters:IsShown(), "docked filters do not hide the tutorial")
+check(guide:IsShown() and drawers.filters:IsShown(), "panels beside the window do not hide the tutorial")
 Oak.CloseTutorial()
 Oak.ToggleDrawer("filters")
 Oak.frame:Hide(); Oak.frame:Show()
-check(not drawers.filters:IsShown(), "closed docked filters stay closed")
+check(not drawers.filters:IsShown(), "closed filters stay closed")
 Oak.ToggleDrawer("filters")
 Oak.frame:Hide(); Oak.frame:Show()
-check(drawers.filters:IsShown(), "docked filters open with the window")
-dock.scripts.OnClick(dock)
-check(not Oak.db.dockFilters and drawers.filters.point[1] == "BOTTOMRIGHT" and not drawers.filters.point[2], "filters return over the window")
+check(drawers.filters:IsShown(), "open filters return with the window")
+-- Where the panel goes depends on the room around the window.
+local insets
+Oak.frame.SetClampRectInsets = function(_, ...) insets = { ... } end
+local function At(left, right, screen)
+    Oak.frame.GetLeft, Oak.frame.GetRight = function() return left end, function() return right end
+    Oak.frame.GetEffectiveScale = function() return 1 end
+    UIParent.GetEffectiveScale, UIParent.GetWidth = function() return 1 end, function() return screen end
+    Oak.LayoutDrawers()
+end
+At(200, 1000, 1366)
+check(Oak.panelSide == "right" and insets[2] == 308, "panel opens on the right when it fits")
+At(560, 1360, 1366)
+check(Oak.panelSide == "left" and drawers.filters.point[3] == "BOTTOMLEFT" and insets[1] == -308, "panel opens on the left near the right edge")
+At(280, 1080, 1366)
+check(Oak.panelSide == "right", "window slides over when neither side has room yet")
+At(100, 900, 1024)
+check(not Oak.panelSide and drawers.filters.point[1] == "BOTTOMRIGHT" and insets[2] == 0, "panel covers the list when the screen is too narrow")
+Oak.frame:Hide(); drawers.filters:Hide(); Oak.frame:Show()
+check(Oak.db.filtersOpen and not drawers.filters:IsShown(), "filters do not reopen over the list")
+Oak.ToggleDrawer("filters", true)
+Oak.frame.GetLeft, Oak.frame.GetRight, Oak.frame.GetEffectiveScale, Oak.frame.SetClampRectInsets = nil, nil, nil, nil
+Oak.LayoutDrawers()
+beside.scripts.OnClick(beside)
+check(not Oak.db.panelsBeside and drawers.filters.point[1] == "BOTTOMRIGHT" and not drawers.filters.point[2], "panels return over the window")
 Oak.ShowCategoryMenu(Oak.frame)
 check(menuItems.Dungeons~=nil,"native categories available")
 local selectedCategory, selectedActivity, ownSearch

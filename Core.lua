@@ -160,7 +160,7 @@ end
 
 function Oak.OnShow()
     for _, event in ipairs(events) do Oak.frame:RegisterEvent(event) end
-    Oak.LayoutFilters()
+    Oak.RestoreFilters()
     Oak.RefreshResults()
     if Oak.db.tutorial then Oak.StartTutorial() end
 end
@@ -311,6 +311,7 @@ loader:SetScript("OnEvent", function(self, _, name)
         Oak.db.customWhisper = nil
         LoadCharacter()
         whispers:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
+        if Oak.db.panelsBeside == nil then Oak.db.panelsBeside = true end
         if Oak.db.openFromEye == nil then Oak.db.openFromEye = true end
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
         if Oak.db.roleIcons ~= "blizzard" then Oak.db.roleIcons = "outline" end
