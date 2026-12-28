@@ -1,10 +1,2 @@
-- New layout with modern and classic looks. Switch in Options; modern also offers accent colors.
-- Whisper and Invite buttons on every row.
-- Groups show filled and still-open party spots, plus group size.
-- "I can play" finds groups with an opening for any role you pick. "I need a" does the same for players.
-- Zone, class, armor, and new-player filters share one Filters panel, with removable tags above the list.
-- Options moved into the window, including window size and the saved whisper message.
-- The list now starts with the newest listings. The window is larger: 800 x 594.
-- A short tutorial walks through finding a group or finding players. Turn it off at any step or in Options.
-- Armor filters account for characters below level 40.
-- Updated the Patreon supporters list.
+- New outlined role icons. Switch back to Blizzard's icons in Options.
+- The sorter now opens in combat. Inviting and Blizzard's finder wait until combat ends.

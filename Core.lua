@@ -6,6 +6,7 @@ local events = {
     "LFG_LIST_SEARCH_FAILED", "LFG_LIST_ACTIVE_ENTRY_UPDATE",
     "LFG_LIST_AVAILABILITY_UPDATE", "GROUP_ROSTER_UPDATE",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "ENCOUNTER_START", "ENCOUNTER_END",
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
 }
 
@@ -19,13 +20,13 @@ function Oak.GetActivities()
 end
 
 function Oak.SelectCategory(category)
-    if Oak.IsSearching() or Oak.retryCooldown then return end
+    if Oak.IsSearching() or Oak.retryCooldown or Oak.ListingsLocked() then return end
     Oak.category, Oak.activities = category, {}
     Oak.Search()
 end
 
 function Oak.SelectActivity(activity)
-    if Oak.IsSearching() or Oak.retryCooldown then return end
+    if Oak.IsSearching() or Oak.retryCooldown or Oak.ListingsLocked() then return end
     local selected = {}
     if activity then
         local found = false
@@ -39,7 +40,7 @@ function Oak.SelectActivity(activity)
 end
 
 function Oak.SearchActiveEntry()
-    if Oak.IsSearching() or Oak.retryCooldown then return end
+    if Oak.IsSearching() or Oak.retryCooldown or Oak.ListingsLocked() then return end
     local entry = C_LFGList.GetActiveEntryInfo()
     if not entry then return end
     local category, activities = nil, {}
@@ -64,7 +65,7 @@ function Oak.FinishSearch()
 end
 
 function Oak.Search()
-    if Oak.retryCooldown then return end
+    if Oak.retryCooldown or Oak.ListingsLocked() then return end
     local category = Oak.GetCategory()
     if category <= 0 then return end
     local activities = Oak.GetActivities()
@@ -101,6 +102,9 @@ function Oak.Refilter(resetScroll)
 end
 
 function Oak.RefreshResults()
+    -- Keep the last readable list and catch up once the fight is over.
+    Oak.stale = Oak.ListingsLocked()
+    if Oak.stale then Oak.Render() return end
     wipe(Oak.results)
     local _, ids = C_LFGList.GetFilteredSearchResults()
     for _, id in ipairs(ids or {}) do
@@ -121,7 +125,15 @@ function Oak.OnEvent(_, event, id)
     end
     if event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
         Oak.RefreshResults()
+    elseif event == "PLAYER_REGEN_DISABLED" or event == "ENCOUNTER_START" or event == "ENCOUNTER_END" then
+        -- The restrictions change just after these events.
+        C_Timer.After(0, function()
+            if Oak.stale then Oak.RefreshResults() else Oak.Render() end
+        end)
+    elseif Oak.stale and not Oak.ListingsLocked() then
+        Oak.RefreshResults()
     elseif event == "LFG_LIST_SEARCH_RESULT_UPDATED" then
+        if Oak.ListingsLocked() then Oak.stale = true return end
         for index, result in ipairs(Oak.results) do
             if result.id == id then
                 local updated = Oak.ReadResult(id)
@@ -173,14 +185,20 @@ function Oak.InstallAutoOpen()
     end)
 end
 
+local FINDER = "Blizzard_GroupFinder_VanillaStyle"
+local preloader
+
+-- Oak's own window is safe to build in combat. Blizzard's finder is not safe to load then.
 function Oak.EnsureUI()
     if Oak.frame then return true end
-    if InCombatLockdown() then
-        print("|cffe03d02OAK|r: Open the Forever sorter after combat.")
-        return false
-    end
-    if not C_AddOns.IsAddOnLoaded("Blizzard_GroupFinder_VanillaStyle") then
-        local loaded, reason = C_AddOns.LoadAddOn("Blizzard_GroupFinder_VanillaStyle")
+    if not C_AddOns.IsAddOnLoaded(FINDER) then
+        if InCombatLockdown() then
+            Oak.openAfterCombat = true
+            preloader:RegisterEvent("PLAYER_REGEN_ENABLED")
+            print("|cffe03d02OAK|r: The sorter will open when combat ends.")
+            return false
+        end
+        local loaded, reason = C_AddOns.LoadAddOn(FINDER)
         if not loaded then
             print("|cffe03d02OAK|r: Could not load Forever's finder: " .. tostring(reason))
             return false
@@ -235,6 +253,7 @@ local function Slash(message)
 end
 
 local loader = CreateFrame("Frame")
+preloader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, _, name)
     if name == addonName then
@@ -244,6 +263,7 @@ loader:SetScript("OnEvent", function(self, _, name)
         if Oak.db.autoOpen == nil then Oak.db.autoOpen = false end
         if Oak.db.customWhisper == nil then Oak.db.customWhisper = "" end
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
+        if Oak.db.roleIcons ~= "blizzard" then Oak.db.roleIcons = "outline" end
         if Oak.db.tutorial == nil then Oak.db.tutorial = true end
         SLASH_OAKLFGFOREVER1 = "/sorter"
         SLASH_OAKLFGFOREVER2 = "/oaklfgforever"
@@ -254,4 +274,27 @@ loader:SetScript("OnEvent", function(self, _, name)
         Oak.InstallAutoOpen()
         self:UnregisterAllEvents()
     end
+end)
+
+-- Load Blizzard's finder shortly after login so the sorter can open in combat.
+-- The delay lets the game load it first, which it normally does by itself.
+local function Preload()
+    if not C_AddOns.IsAddOnLoaded(FINDER) then
+        if InCombatLockdown() then
+            preloader:RegisterEvent("PLAYER_REGEN_ENABLED")
+            return
+        end
+        C_AddOns.LoadAddOn(FINDER)
+    end
+    preloader:UnregisterAllEvents()
+    if Oak.openAfterCombat then
+        Oak.openAfterCombat = nil
+        if Oak.EnsureUI() then Oak.frame:Show() end
+    end
+end
+
+preloader:RegisterEvent("PLAYER_ENTERING_WORLD")
+preloader:SetScript("OnEvent", function(self, event)
+    self:UnregisterEvent(event)
+    if event == "PLAYER_ENTERING_WORLD" then C_Timer.After(3, Preload) else Preload() end
 end)

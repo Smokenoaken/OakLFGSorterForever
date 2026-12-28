@@ -45,7 +45,7 @@ Oak.tutorialPaths = {
             text = "Pick your roles. The list then shows only groups with an open spot for at least one of them.",
             outline = Around(function(frame) return frame.roleButtons.TANK end, function(frame) return frame.roleButtons.DAMAGER end) },
         { kind = "Group", title = "Check the open spots", x = 70, y = -200,
-            text = "Filled icons are players already in the group. Outlined icons are spots it still needs. Point at a row to see who is in it.",
+            text = "Colored icons are players already in the group. Faded icons are spots it still needs. Point at a row to see who is in it.",
             outline = RolesColumn },
         { kind = "Group", title = "Ask to join", x = 330, y = -200,
             text = "Click Whisper to message the group's leader. If you saved a whisper message in Options, it is sent right away.",

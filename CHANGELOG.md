@@ -1,3 +1,8 @@
+## 0.2.1
+
+- New outlined role icons. Switch back to Blizzard's icons in Options.
+- The sorter now opens in combat. Inviting and Blizzard's finder wait until combat ends.
+
 ## 0.2.0
 
 - New layout with modern and classic looks. Switch in Options; modern also offers accent colors.

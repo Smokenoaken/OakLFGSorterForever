@@ -193,7 +193,7 @@ local function Tooltip(row)
         if Oak.NeedsRole(result, role) then needed[#needed + 1] = roleNames[role] end
     end
     if #needed > 0 then GameTooltip:AddLine("Still needs: " .. table.concat(needed, ", "), 1, 0.82, 0.2) end
-    for index = 1, result.size do
+    for index = 1, Oak.ListingsLocked() and 0 or result.size do
         local member = C_LFGList.GetSearchResultPlayerInfo(result.id, index)
         if member then
             local memberRoles = {}
@@ -425,7 +425,7 @@ local function BuildOptions(frame)
 
     -- Everything below the accent row moves up in the classic look, which has no accent choice.
     local lower = CreateFrame("Frame", nil, drawer)
-    lower:SetSize(DRAWER_WIDTH, 230)
+    lower:SetSize(DRAWER_WIDTH, 290)
     Oak.Paint(function()
         local modern = Oak.db.look ~= "classic"
         lower:ClearAllPoints()
@@ -445,10 +445,25 @@ local function BuildOptions(frame)
         button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 56, -18)
         drawer.scales[value] = button
     end
-    Heading(lower, "Whisper message", -60)
+    Heading(lower, "Role icons", -60)
+    drawer.roleIcons = {}
+    for index, style in ipairs({ "outline", "blizzard" }) do
+        local button = Button(lower, style == "blizzard" and "Blizzard" or "Outline", 134, function()
+            Oak.db.roleIcons = style
+            Oak.ApplyLook()
+            Oak.Render()
+        end)
+        for position, role in ipairs(Oak.roles) do
+            RoleIcon(button, role, 15, style):SetPoint("LEFT", 8 + (position - 1) * 18, 0)
+        end
+        button.label:SetPoint("LEFT", 62, 0)
+        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 142, -78)
+        drawer.roleIcons[style] = button
+    end
+    Heading(lower, "Whisper message", -120)
     drawer.whisper = Oak.Input(lower, "Leave blank to type your own", 180)
-    drawer.whisper:SetPoint("TOPLEFT", MARGIN, -78)
-    drawer.whisper:SetPoint("TOPRIGHT", -MARGIN, -78)
+    drawer.whisper:SetPoint("TOPLEFT", MARGIN, -138)
+    drawer.whisper:SetPoint("TOPRIGHT", -MARGIN, -138)
     drawer.whisper:SetText(Oak.db.customWhisper or "")
     drawer.whisper.placeholder:SetShown(drawer.whisper:GetText() == "")
     drawer.whisper:SetScript("OnTextChanged", function(self)
@@ -456,13 +471,13 @@ local function BuildOptions(frame)
         self.placeholder:SetShown(self:GetText() == "")
     end)
     local help = Text(lower, 11, "dim")
-    help:SetPoint("TOPLEFT", MARGIN, -110)
+    help:SetPoint("TOPLEFT", MARGIN, -170)
     help:SetText("If filled in, Whisper sends this right away.")
     drawer.checks.autoOpen = Check(lower, "Open with Blizzard's browser", 276, function() return Oak.db.autoOpen end, function()
         Oak.db.autoOpen = not Oak.db.autoOpen
         Oak.InstallAutoOpen()
     end)
-    drawer.checks.autoOpen:SetPoint("TOPLEFT", MARGIN, -138)
+    drawer.checks.autoOpen:SetPoint("TOPLEFT", MARGIN, -194)
     drawer.checks.levels = Check(lower, "Show activities outside my level", 276, function()
         return GetCVarBool("disableSuggestedLevelActivityFilter")
     end, function()
@@ -470,17 +485,17 @@ local function BuildOptions(frame)
         SetCVar("disableSuggestedLevelActivityFilter", not GetCVarBool("disableSuggestedLevelActivityFilter"))
         Oak.Render()
     end)
-    drawer.checks.levels:SetPoint("TOPLEFT", MARGIN, -164)
+    drawer.checks.levels:SetPoint("TOPLEFT", MARGIN, -220)
     drawer.checks.tutorial = Check(lower, "Show tutorial on open", 170, function() return Oak.db.tutorial end, function()
         Oak.db.tutorial = not Oak.db.tutorial
         if not Oak.db.tutorial then Oak.CloseTutorial() end
     end)
-    drawer.checks.tutorial:SetPoint("TOPLEFT", MARGIN, -190)
+    drawer.checks.tutorial:SetPoint("TOPLEFT", MARGIN, -246)
     drawer.startTutorial = Button(lower, "Start now", 80, function()
         Oak.StartTutorial()
         Oak.Render()
     end, { height = 24 })
-    drawer.startTutorial:SetPoint("TOPRIGHT", -MARGIN, -190)
+    drawer.startTutorial:SetPoint("TOPRIGHT", -MARGIN, -246)
     local reset = Button(drawer, "Reset position", 134, Oak.ResetPosition)
     reset:SetPoint("BOTTOMLEFT", MARGIN, 16)
     local supporters = Button(drawer, "Supporters", 134, Oak.ShowSupporters)
@@ -674,14 +689,7 @@ local function RenderRoles(row, result)
             local slot = slots[index]
             icon:SetShown(slot ~= nil)
             if slot then
-                if slot.filled then
-                    icon:SetVertexColor(1, 1, 1, 1)
-                    icon:SetAtlas(Oak.roleAtlases[slot.role])
-                else
-                    icon:SetTexture(Oak.openRoleTextures[slot.role])
-                    icon:SetTexCoord(0, 1, 0, 1)
-                    icon:SetVertexColor(Oak.Color("hollow"))
-                end
+                Oak.SetRoleIcon(icon, slot.role, not slot.filled and "open" or nil)
                 icon:ClearAllPoints()
                 icon:SetPoint("CENTER", row, "LEFT", center + (index - (#slots + 1) / 2) * 20, 0)
             end
@@ -692,8 +700,7 @@ local function RenderRoles(row, result)
         local role = Oak.roles[index]
         icon:SetShown(role ~= nil)
         if role then
-            icon:SetVertexColor(1, 1, 1, 1)
-            icon:SetAtlas(Oak.roleAtlases[role])
+            Oak.SetRoleIcon(icon, role)
             icon:ClearAllPoints()
             icon:SetPoint("CENTER", row, "LEFT", center - 40 + (index - 1) * 34, 0)
             row.roleCounts[index]:ClearAllPoints()
@@ -713,6 +720,7 @@ end
 
 function Oak.RenderRows()
     local searching = Oak.IsSearching()
+    local locked = Oak.ListingsLocked()
     for index, row in ipairs(Oak.frame.rows) do
         local result = Oak.visible[Oak.offset + index]
         row.result = result
@@ -733,12 +741,13 @@ function Oak.RenderRows()
             local player = result.kind == "Player" and not result.hasSelf
             local group = result.kind == "Group" and not result.hasSelf
             row.edit:SetShown(result.hasSelf and true or false)
+            row.edit:SetEnabled(not InCombatLockdown())
             row.whisper:SetShown(group)
             row.message:SetShown(player)
             row.invite:SetShown(player)
-            if group then row.whisper:SetEnabled(not searching) end
+            if group then row.whisper:SetEnabled(not searching and not locked) end
             if player then
-                row.message:SetEnabled(not searching)
+                row.message:SetEnabled(not searching and not locked)
                 row.invite:SetEnabled(not searching and Oak.GetInviteAction(result.id) ~= nil)
             end
         end
@@ -772,11 +781,14 @@ end
 
 local function Plural(count, word) return string.format("%d %s%s", count, word, count == 1 and "" or "s") end
 
+local LOCKED = "WoW hides listings from addons during this fight."
+
 function Oak.Render()
     local frame = Oak.frame
     if not frame or not frame:IsShown() then return end
     local filters = Oak.filters
     local searching = Oak.IsSearching()
+    local locked, combat = Oak.ListingsLocked(), InCombatLockdown()
     local searchFailed = Oak.searchFailed
     if searchFailed == nil then searchFailed = LFGBrowseFrame.searchFailed end
     local category = Oak.GetCategory()
@@ -785,9 +797,9 @@ function Oak.Render()
     local activities = Oak.GetActivities()
     local activity = #activities == 1 and C_LFGList.GetActivityInfoTable(activities[1])
     frame.activity.label:SetText(activity and LFGUtil_GetActivityInfoName(activity) or #activities > 1 and #activities .. " activities" or "All activities")
-    frame.category:SetEnabled(not searching)
-    frame.activity:SetEnabled(not searching and category > 0)
-    frame.refresh:SetEnabled(not Oak.retryCooldown and category > 0)
+    frame.category:SetEnabled(not searching and not locked)
+    frame.activity:SetEnabled(not searching and not locked and category > 0)
+    frame.refresh:SetEnabled(not Oak.retryCooldown and not locked and category > 0)
     frame.refresh.label:SetText(searching and "Retry" or "Refresh")
 
     frame.kindButtons.All.label:SetText("All " .. Oak.loadedGroups + Oak.loadedPlayers)
@@ -826,6 +838,7 @@ function Oak.Render()
         local drawer = frame.drawers.options
         for name, card in pairs(drawer.looks) do Oak.SetActive(card, Oak.db.look == name) end
         for key, swatch in pairs(drawer.accents) do swatch.ring:SetAlpha((Oak.db.accent or "amber") == key and 1 or 0) end
+        for style, button in pairs(drawer.roleIcons) do Oak.SetActive(button, Oak.db.roleIcons == style) end
         for value, button in pairs(drawer.scales) do Oak.SetActive(button, Oak.db.scale == value) end
         for _, check in pairs(drawer.checks) do check:Refresh() end
     end
@@ -837,10 +850,12 @@ function Oak.Render()
     frame.scroll:SetValue(offset)
     frame.scroll:SetShown(#Oak.visible > ROWS)
     frame.empty:SetShown(listed == 0)
-    frame.empty:SetText(searching and "Searching..." or searchFailed and "Search failed. Click Refresh to try again."
+    frame.empty:SetText(locked and #Oak.results == 0 and LOCKED or searching and "Searching..." or searchFailed and "Search failed. Click Refresh to try again."
         or category == 0 and "Choose a category to find players and groups."
         or #Oak.results > #Oak.visible and "No listings match your filters." or "No listings found. Click Refresh to search again.")
     frame.list.label:SetText(C_LFGList.HasActiveEntryInfo() and "Edit my listing" or "List yourself")
-    frame.notice:SetText(Oak.notice or "")
+    frame.list:SetEnabled(not combat)
+    frame.native:SetEnabled(not combat)
+    frame.notice:SetText(locked and LOCKED or Oak.notice or combat and "Inviting and listing are off in combat." or "")
     Oak.RenderRows()
 end

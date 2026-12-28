@@ -33,11 +33,13 @@ wipe = function(t) for k in pairs(t) do t[k] = nil end end
 SlashCmdList = {}
 local loader
 CreateFrame = function()
-    loader = { events = {} }
-    function loader:RegisterEvent(event) self.events[event] = true end
-    function loader:UnregisterAllEvents() wipe(self.events) end
-    function loader:SetScript(_, callback) self.callback = callback end
-    return loader
+    local frame = { events = {} }
+    function frame:RegisterEvent(event) self.events[event] = true end
+    function frame:UnregisterEvent(event) self.events[event] = nil end
+    function frame:UnregisterAllEvents() wipe(self.events) end
+    function frame:SetScript(_, callback) self.callback = callback end
+    loader = loader or frame
+    return frame
 end
 load("Data")
 load("Core")
