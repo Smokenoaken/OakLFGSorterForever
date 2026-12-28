@@ -1,1 +1,2 @@
 - New outlined role icons. Switch back to Blizzard's icons in Options.
+- The sorter now opens in combat. Inviting and Blizzard's finder wait until combat ends.

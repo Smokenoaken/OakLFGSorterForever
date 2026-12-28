@@ -49,6 +49,9 @@ one is missing.
   away if you set one in Options. Double-clicking a row whispers or invites.
 - Invite is available for eligible solo listings, subject to native permissions,
   group capacity, and combat. It does not use Retail applications.
+- The window opens in combat. Inviting, listing, and Blizzard's finder wait until
+  combat ends. During boss fights WoW hides listing details from addons, so the
+  list stays as it was until the fight is over.
 - List yourself / Edit my listing opens Blizzard's listing editor. Blizzard opens
   its normal browser. Use `/sorter` to return.
 - Options includes the look, accent color, window size, whisper message, Blizzard's

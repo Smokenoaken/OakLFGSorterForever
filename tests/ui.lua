@@ -21,6 +21,7 @@ function methods:HookScript(key, callback)
     self.scripts[key]=function(...) if old then old(...) end; callback(...) end
 end
 function methods:RegisterEvent(event) self.events[event]=true end
+function methods:UnregisterEvent(event) self.events[event]=nil end
 function methods:UnregisterAllEvents() self.events={} end
 function methods:Show()
     local was=self.shown; self.shown=true
@@ -52,14 +53,14 @@ function methods:SetValue(value)
     self.value=value
     if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self,value) end
 end
-local loader
+local loader, preloader
 CreateFrame=function(kind,name,parent,template)
     local frame=object()
     if template=="PortraitFrameTemplate" then
         frame.CloseButton,frame.TitleText,frame.Bg,frame.Inset,frame.TopTileStreaks=object(),object(),object(),object(),object()
         frame.PortraitContainer={portrait=object()}
     end
-    if not loader then loader=frame end
+    if not loader then loader=frame elseif not preloader then preloader=frame end
     return frame
 end
 UIParent=object()
@@ -69,10 +70,14 @@ tinsert=table.insert
 wipe=function(t) for k in pairs(t) do t[k]=nil end end
 SlashCmdList={}
 RAID_CLASS_COLORS={ DRUID={r=1,g=0.5,b=0} }
-InCombatLockdown=function() return false end
+local combat, locked, finderLoaded, timers = false, false, false, {}
+InCombatLockdown=function() return combat end
+C_ChatInfo={InChatMessagingLockdown=function() return locked end}
+C_Timer={After=function(_, callback) timers[#timers + 1] = callback end}
+local function RunTimers() local due = timers; timers = {}; for _, callback in ipairs(due) do callback() end end
 IsInRaid=function() return false end
 GetNumSubgroupMembers=function() return 0 end
-C_AddOns={IsAddOnLoaded=function() return true end}
+C_AddOns={IsAddOnLoaded=function() return finderLoaded end,LoadAddOn=function() assert(not combat, "finder loaded in combat"); finderLoaded = true; return true end}
 C_LFGList={
     GetFilteredSearchResults=function() return 0,{} end,
     GetSearchResultInfo=function() return nil end,
@@ -111,8 +116,28 @@ for _,name in ipairs({"Data","Skin","UI","Tutorial","Core"}) do
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
 check(Oak.frame==nil,"lazy login")
+local function Fire(event)
+    if preloader.events[event] then preloader.scripts.OnEvent(preloader, event) end
+end
+combat = true
+Fire("PLAYER_ENTERING_WORLD")
+RunTimers()
+check(not finderLoaded and preloader.events.PLAYER_REGEN_ENABLED, "finder waits for combat to end")
 SlashCmdList.OAKLFGFOREVER("")
-check(Oak.frame and Oak.frame:IsShown(),"slash builds and opens UI")
+check(Oak.frame == nil and Oak.openAfterCombat, "opening is remembered while the finder is not loaded")
+combat = false
+Fire("PLAYER_REGEN_ENABLED")
+check(finderLoaded and Oak.frame and Oak.frame:IsShown() and not Oak.openAfterCombat, "sorter opens when combat ends")
+check(next(preloader.events) == nil, "preload stops listening")
+Oak.frame:Hide()
+Oak.frame = nil
+combat = true
+SlashCmdList.OAKLFGFOREVER("")
+check(Oak.frame and Oak.frame:IsShown(),"slash builds and opens UI in combat")
+check(not Oak.frame.native.enabled and not Oak.frame.list.enabled, "Blizzard's finder is off in combat")
+combat = false
+Oak.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+check(Oak.frame.native.enabled and Oak.frame.list.enabled and Oak.frame.notice.text == "", "Blizzard's finder is back after combat")
 check(#Oak.frame.rows==9,"fixed nine-row pool")
 check(Oak.frame.width==800 and Oak.frame.height==594,"frame dimensions")
 check(Oak.frame.empty.text:find("Choose a category",1,true),"initial empty state")
@@ -282,6 +307,23 @@ check(Oak.db.roleIcons == "blizzard" and drawn.atlas == Oak.roleAtlases.TANK and
 iconStyles.outline.scripts.OnClick(iconStyles.outline)
 check(Oak.db.roleIcons == "outline" and drawn.file == Oak.roleTextures.TANK and iconStyles.outline.active, "outlined role icons redraw at once")
 Oak.ToggleDrawer("options", false)
+local reads, ReadResult = 0, Oak.ReadResult
+Oak.ReadResult = function(id) reads = reads + 1; return ReadResult(id) end
+locked = true
+Oak.OnEvent(nil, "LFG_LIST_SEARCH_RESULT_UPDATED", 1)
+Oak.OnEvent(nil, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+Oak.OnEvent(nil, "ENCOUNTER_START")
+RunTimers()
+check(reads == 0 and #Oak.results == 20 and Oak.stale, "hidden listing details are never read")
+check(not row.whisper.enabled and not Oak.frame.refresh.enabled and Oak.frame.notice.text:find("during this fight", 1, true), "locked state is explained")
+local kept, refreshed = Oak.RefreshResults, false
+Oak.RefreshResults = function() refreshed = true; Oak.stale = false end
+locked = false
+Oak.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+check(refreshed, "list catches up after the fight")
+Oak.RefreshResults, Oak.ReadResult, Oak.searchFailed = kept, ReadResult, nil
+Oak.Render()
+check(row.whisper.enabled, "whisper returns after the fight")
 Oak.results[1].roles = { TANK = 2, HEALER = 5, DAMAGER = 12 }
 Oak.Refilter()
 check(row.roleCounts[3].text == "12" and not row.slots[4]:IsShown(), "raid rows show role totals")

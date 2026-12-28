@@ -24,6 +24,12 @@ local function GetPlayerArmor(player)
     return Oak.classArmor[class]
 end
 
+-- During boss fights and similar, WoW returns listing details as secret values
+-- that addon code cannot read. Nothing below may touch them while this is true.
+function Oak.ListingsLocked()
+    return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false
+end
+
 function Oak.ReadResult(id)
     local info = C_LFGList.GetSearchResultInfo(id)
     if not info or info.isDelisted then return end
@@ -135,14 +141,14 @@ function Oak.Sort(results, key, descending)
 end
 
 function Oak.GetActionInfo(id)
-    if not id then return end
+    if not id or Oak.ListingsLocked() then return end
     local info = C_LFGList.GetSearchResultInfo(id)
     if not info or info.isDelisted or info.hasSelf or not info.leaderName then return end
     return info
 end
 
 function Oak.GetInviteAction(id)
-    if not Oak.GetActionInfo(id) or InCombatLockdown() or IsInRaid() and GetNumGroupMembers() >= 40
+    if InCombatLockdown() or not Oak.GetActionInfo(id) or IsInRaid() and GetNumGroupMembers() >= 40
         or not IsInRaid() and GetNumSubgroupMembers() >= 4 then return end
     local _, action = LFGBrowseUtil_GetInviteActionForResult(id)
     return action

@@ -193,7 +193,7 @@ local function Tooltip(row)
         if Oak.NeedsRole(result, role) then needed[#needed + 1] = roleNames[role] end
     end
     if #needed > 0 then GameTooltip:AddLine("Still needs: " .. table.concat(needed, ", "), 1, 0.82, 0.2) end
-    for index = 1, result.size do
+    for index = 1, Oak.ListingsLocked() and 0 or result.size do
         local member = C_LFGList.GetSearchResultPlayerInfo(result.id, index)
         if member then
             local memberRoles = {}
@@ -720,6 +720,7 @@ end
 
 function Oak.RenderRows()
     local searching = Oak.IsSearching()
+    local locked = Oak.ListingsLocked()
     for index, row in ipairs(Oak.frame.rows) do
         local result = Oak.visible[Oak.offset + index]
         row.result = result
@@ -740,12 +741,13 @@ function Oak.RenderRows()
             local player = result.kind == "Player" and not result.hasSelf
             local group = result.kind == "Group" and not result.hasSelf
             row.edit:SetShown(result.hasSelf and true or false)
+            row.edit:SetEnabled(not InCombatLockdown())
             row.whisper:SetShown(group)
             row.message:SetShown(player)
             row.invite:SetShown(player)
-            if group then row.whisper:SetEnabled(not searching) end
+            if group then row.whisper:SetEnabled(not searching and not locked) end
             if player then
-                row.message:SetEnabled(not searching)
+                row.message:SetEnabled(not searching and not locked)
                 row.invite:SetEnabled(not searching and Oak.GetInviteAction(result.id) ~= nil)
             end
         end
@@ -779,11 +781,14 @@ end
 
 local function Plural(count, word) return string.format("%d %s%s", count, word, count == 1 and "" or "s") end
 
+local LOCKED = "WoW hides listings from addons during this fight."
+
 function Oak.Render()
     local frame = Oak.frame
     if not frame or not frame:IsShown() then return end
     local filters = Oak.filters
     local searching = Oak.IsSearching()
+    local locked, combat = Oak.ListingsLocked(), InCombatLockdown()
     local searchFailed = Oak.searchFailed
     if searchFailed == nil then searchFailed = LFGBrowseFrame.searchFailed end
     local category = Oak.GetCategory()
@@ -792,9 +797,9 @@ function Oak.Render()
     local activities = Oak.GetActivities()
     local activity = #activities == 1 and C_LFGList.GetActivityInfoTable(activities[1])
     frame.activity.label:SetText(activity and LFGUtil_GetActivityInfoName(activity) or #activities > 1 and #activities .. " activities" or "All activities")
-    frame.category:SetEnabled(not searching)
-    frame.activity:SetEnabled(not searching and category > 0)
-    frame.refresh:SetEnabled(not Oak.retryCooldown and category > 0)
+    frame.category:SetEnabled(not searching and not locked)
+    frame.activity:SetEnabled(not searching and not locked and category > 0)
+    frame.refresh:SetEnabled(not Oak.retryCooldown and not locked and category > 0)
     frame.refresh.label:SetText(searching and "Retry" or "Refresh")
 
     frame.kindButtons.All.label:SetText("All " .. Oak.loadedGroups + Oak.loadedPlayers)
@@ -845,10 +850,12 @@ function Oak.Render()
     frame.scroll:SetValue(offset)
     frame.scroll:SetShown(#Oak.visible > ROWS)
     frame.empty:SetShown(listed == 0)
-    frame.empty:SetText(searching and "Searching..." or searchFailed and "Search failed. Click Refresh to try again."
+    frame.empty:SetText(locked and #Oak.results == 0 and LOCKED or searching and "Searching..." or searchFailed and "Search failed. Click Refresh to try again."
         or category == 0 and "Choose a category to find players and groups."
         or #Oak.results > #Oak.visible and "No listings match your filters." or "No listings found. Click Refresh to search again.")
     frame.list.label:SetText(C_LFGList.HasActiveEntryInfo() and "Edit my listing" or "List yourself")
-    frame.notice:SetText(Oak.notice or "")
+    frame.list:SetEnabled(not combat)
+    frame.native:SetEnabled(not combat)
+    frame.notice:SetText(locked and LOCKED or Oak.notice or combat and "Inviting and listing are off in combat." or "")
     Oak.RenderRows()
 end
