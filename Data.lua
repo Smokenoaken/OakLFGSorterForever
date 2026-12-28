@@ -37,11 +37,12 @@ function Oak.ReadResult(id)
     local solo = info.numMembers <= 1
     local player = solo and C_LFGList.GetSearchResultPlayerInfo(id, 1) or leader
     local counts = C_LFGList.GetSearchResultMemberCounts(id) or {}
-    local activities, maxPlayers = {}, nil
+    local activities, activityIDs, maxPlayers = {}, {}, nil
     for _, activityID in ipairs(info.activityIDs or {}) do
         local activity = C_LFGList.GetActivityInfoTable(activityID)
         if activity then
             activities[#activities + 1] = LFGUtil_GetActivityInfoName(activity)
+            activityIDs[#activityIDs + 1] = activityID
             maxPlayers = maxPlayers or activity.maxNumPlayers
         end
     end
@@ -61,7 +62,8 @@ function Oak.ReadResult(id)
         level = solo and player and player.level or 0,
         zone = player and player.areaName or "",
         size = info.numMembers, maxPlayers = maxPlayers, kind = solo and "Player" or "Group",
-        activity = table.concat(activities, ", "), note = info.comment or "",
+        activity = table.concat(activities, ", "), activityNames = activities, activityIDs = activityIDs,
+        note = info.comment or "",
         style = style or "", age = info.age or 0, roles = roles, memberCounts = counts,
         hasSelf = info.hasSelf, friendly = info.newPlayerFriendly,
     }
@@ -154,19 +156,88 @@ function Oak.GetInviteAction(id)
     return action
 end
 
+-- Shortens without splitting a multi-byte character.
+function Oak.CutText(text, bytes)
+    if #text <= bytes then return text end
+    while bytes > 0 and text:byte(bytes + 1) >= 128 and text:byte(bytes + 1) < 192 do bytes = bytes - 1 end
+    return text:sub(1, bytes)
+end
+
+local roleWords = { TANK = "tank", HEALER = "healer", DAMAGER = "DPS" }
+
+-- For a group, the roles you can play that it still needs. For a player, the roles you want from them.
+local function WhisperRoles(result)
+    local group = result.kind == "Group"
+    local picked = group and Oak.filters.openRoles or Oak.filters.playerRoles or {}
+    if group and not next(picked) then picked = Oak.GetMyRoles() end
+    local words, fallback = {}, {}
+    for _, role in ipairs(Oak.roles) do
+        local fits = group and Oak.NeedsRole(result, role) or not group and (result.roles[role] or 0) > 0
+        if fits and picked[role] then words[#words + 1] = roleWords[role] end
+        if group and picked[role] or not group and fits then fallback[#fallback + 1] = roleWords[role] end
+    end
+    return table.concat(#words > 0 and words or fallback, "/")
+end
+
+-- An activity you picked that the listing also has, or the listing's first one.
+local function WhisperActivity(result)
+    for _, wanted in ipairs(Oak.GetActivities()) do
+        for index, id in ipairs(result.activityIDs) do
+            if id == wanted then return result.activityNames[index] end
+        end
+    end
+    return result.activityNames[1] or ""
+end
+
+function Oak.FillWhisper(template, result)
+    if template:find("{", 1, true) then
+        local values = {
+            role = WhisperRoles(result), activity = WhisperActivity(result),
+            level = tostring(UnitLevel("player")), class = (UnitClass("player")),
+            name = Oak.ShortName(result.name),
+        }
+        template = template:gsub("{(%a+)}", function(key) return values[key:lower()] end):gsub("  +", " ")
+    end
+    return Oak.CutText(template, 255)
+end
+
+function Oak.ShortName(name) return name:match("^[^-]+") or name end
+
+-- People you whispered or invited, so the list can mark them for a while.
+local CONTACT_SECONDS = 2 * 60 * 60
+-- Drops your own realm from a name and keeps others, so namesakes stay apart.
+function Oak.ContactKey(name) return Ambiguate and Ambiguate(name, "none") or name end
+
+function Oak.MarkContact(name, how)
+    Oak.char.contacts[Oak.ContactKey(name)] = { how = how, at = time() }
+end
+
+function Oak.GetContact(name)
+    local contact = Oak.char.contacts[Oak.ContactKey(name)]
+    if contact and time() - contact.at < CONTACT_SECONDS then return contact end
+end
+
+function Oak.PruneContacts()
+    for name, contact in pairs(Oak.char.contacts) do
+        if time() - contact.at >= CONTACT_SECONDS then Oak.char.contacts[name] = nil end
+    end
+end
+
 -- Returns true when a message was sent rather than drafted.
 function Oak.Whisper(id)
     local info = Oak.GetActionInfo(id)
     if info then
-        if Oak.db and Oak.db.customWhisper ~= "" then
+        local message = Oak.db.whispers[info.numMembers <= 1 and "Player" or "Group"]
+        if message ~= "" then
+            message = Oak.FillWhisper(message, Oak.ReadResult(id))
             if C_ChatInfo and C_ChatInfo.SendChatMessage then
-                C_ChatInfo.SendChatMessage(Oak.db.customWhisper, "WHISPER", nil, info.leaderName)
+                C_ChatInfo.SendChatMessage(message, "WHISPER", nil, info.leaderName)
             elseif SendChatMessage then
-                SendChatMessage(Oak.db.customWhisper, "WHISPER", nil, info.leaderName)
+                SendChatMessage(message, "WHISPER", nil, info.leaderName)
             elseif ChatFrame_OpenChat then
-                ChatFrame_OpenChat("/w " .. info.leaderName .. " " .. Oak.db.customWhisper)
+                ChatFrame_OpenChat("/w " .. info.leaderName .. " " .. message)
             else
-                ChatFrameUtil.SendTell(info.leaderName, Oak.db.customWhisper)
+                ChatFrameUtil.SendTell(info.leaderName, message)
                 return
             end
             return not not (C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage)

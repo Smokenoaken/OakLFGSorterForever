@@ -15,7 +15,9 @@ leader or invite a solo player using Forever's native group finder flow.
 - Class-colored member names, levels, classes, and roles in tooltips.
 - A short tutorial for finding groups and finding players. Turn it off or replay it in Options.
 - A pinned row for your own listing.
-- Native whisper and invitation actions, plus access to Blizzard's listing editor.
+- Native whisper and invitation actions.
+- Post, update, and remove your own or your group's listing, and save listings for later.
+- Remembered searches, marks on people you've contacted, and whisper messages that fill in details.
 - Draggable minimap button, keybinding, saved window position, and scale options.
 
 [Download releases](https://github.com/Smokenoaken/OakLFGSorterForever/releases)
@@ -31,6 +33,8 @@ one is missing.
 - `/sorter` or `/oaklfgforever`: open or close the window.
 - `/sorter reset`: reset position and scale.
 - Keybindings: under Oak LFG Sorter - Forever, bind Open / Close Sorter.
+- Blizzard's LFG eye: left-click opens Oak, in the game menu or by the minimap while listed.
+  Turn it off in Options. Right-click and the group finder key still go to Blizzard.
 - Minimap button: left-click to toggle, right-click for options, drag to reposition.
 - Choose a category and one or more activities, then browse the results.
 - All / Groups / Players filters share one list. Your listing stays pinned first.
@@ -49,17 +53,32 @@ one is missing.
   away if you set one in Options. Double-clicking a row whispers or invites.
 - Invite is available for eligible solo listings, subject to native permissions,
   group capacity, and combat. It does not use Retail applications.
-- The window opens in combat. Inviting, listing, and Blizzard's finder wait until
+- The window opens in combat. Inviting, posting, and Blizzard's finder wait until
   combat ends. During boss fights WoW hides listing details from addons, so the
   list stays as it was until the fight is over.
-- List yourself / Edit my listing opens Blizzard's listing editor. Blizzard opens
-  its normal browser. Use `/sorter` to return.
+- List yourself / Edit my listing opens Oak's listing panel. Posting needs a click, and
+  only a group's leader can post for it. The note is Blizzard's own text box, shown
+  inside the panel, because WoW blocks addons from writing it. Blizzard's finder opens
+  the normal window as a backup. Use `/sorter` to return.
+- From a quest, or right-clicking a quest in the log, fills in the listing for it. The
+  activity is matched by the zone or dungeon name the quest log files the quest under.
+  Works in Blizzard's tracker too. EllesmereUI's custom tracker shows a small Oak button
+  beside each unfinished quest, through its public row API.
+- Quest names have to be typed in the note. `CreateListing` has a `questID` field, but
+  Forever accepts it and then lists nothing, so Oak doesn't send it.
+- Whisper messages can use `{role}`, `{activity}`, `{level}`, `{class}`, and `{name}`.
+  Groups and players each have their own message.
+- Filters, category, activities, and sorting are saved per character. The last search
+  runs again the first time you open the window. Search text is not kept.
+- Filters, Options, and the listing panel share a place to the right of the window, or to
+  the left near the screen's right edge. They cover the list only when the screen is too
+  narrow, or when Open panels beside the window is off in the Filters panel.
 - Options includes the look, accent color, window size, whisper message, Blizzard's
   level filter, and an optional auto-open setting. Auto-open defaults off.
 
 The default window is 800 x 594 with nine pooled rows. Drag the title bar to
 move it. Escape closes it when the search box does not have keyboard focus.
-Both looks share one layout: Skin.lua holds the colors and widgets, UI.lua the window.
+Both looks share one layout: Skin.lua holds the colors and widgets, UI.lua the window, Listing.lua the listing panel.
 
 ## Installation
 
@@ -104,7 +123,7 @@ https://github.com/Gethe/wow-ui-source/tree/a84e2b1b41d3d4137127c07e4da448aa3251
 
 Uses the native search controls and invite helper. No application queue,
 automatic whispers, automatic invites, polling, or replacement scripts on
-Blizzard frames. The UI is built on first open, and search events are registered
+Blizzard frames. The listing panel borrows Blizzard's note box and returns it on close. The UI is built on first open, and search events are registered
 only while the Oak window is shown. Existing Oak font and logo assets are used.
 
 Engineering approach informed by Ellesmere's contribution guidance:

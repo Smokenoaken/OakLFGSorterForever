@@ -1,5 +1,5 @@
 local _, Oak = ...
-local WIDTH, HEIGHT = 330, 172
+local WIDTH, HEIGHT = 330, 204
 
 -- Each step outlines a part of the window. `kind` switches the list to the tab being
 -- explained. The tutorial never searches, whispers, or invites by itself.
@@ -16,20 +16,40 @@ local function Around(first, last)
     end
 end
 
-local pickDungeon = {
-    title = "Choose what to run", x = 74, y = -92,
-    text = "Pick a category, then the dungeons or activities you want. Refresh searches again for new listings.",
-    outline = Around(function(frame) return frame.category end, function(frame) return frame.activity end),
-}
-local listYourself = {
-    title = "Let others find you", x = 150, y = -360,
-    text = "List yourself so groups and players can contact you too. To narrow the list by zone, class, or armor, open Filters at the top right.",
-    outline = Around(function(frame) return frame.list end),
-}
-local actions = function(outline, frame)
+local function Actions(outline, frame)
     outline:SetPoint("TOPLEFT", frame.headers.age, "TOPRIGHT", 0, 2)
     outline:SetPoint("BOTTOMRIGHT", frame.listing, "BOTTOMRIGHT", -8, -2)
 end
+
+local lastRole = function(frame) return frame.roleButtons.DAMAGER end
+local listButton = Around(function(frame) return frame.list end)
+
+-- Shared steps are left out of the second path when you follow one after the other.
+local pickDungeon = {
+    shared = true, title = "Choose what to run", x = 74, y = -92,
+    text = "Pick a category, then the dungeons or activities you want. Refresh searches again for new listings.",
+    outline = Around(function(frame) return frame.category end, function(frame) return frame.activity end),
+}
+local narrow = {
+    shared = true, title = "Narrow the list", x = 440, y = -122,
+    text = "Filters has zones, classes, armor, and more. Click a column heading to sort by it. Filters and other panels open beside the window. To have them cover the list instead, change that at the bottom of Filters.",
+    outline = Around(function(frame) return frame.filterButton end),
+}
+local listYourself = {
+    shared = true, title = "Let others find you", x = 150, y = -336,
+    text = "List yourself or your group here. The roles in that panel are your own, so in a group you have just one. For a quest, right-click it in your quest log and pick List in OAK.",
+    outline = listButton,
+}
+local writeNote = {
+    shared = true, title = "Type your own note", x = 150, y = -336,
+    text = "Say what you need in the note, such as the quest's name. You have to type it, because WoW doesn't let addons fill it in and blocks pasting there.",
+    outline = listButton,
+}
+local openOak = {
+    shared = true, title = "Open Oak from the LFG eye", x = 440, y = -60,
+    text = "Left-click Blizzard's LFG eye, in the game menu or by the minimap, to open Oak. To get Blizzard's finder there instead, turn this off in Options.",
+    outline = Around(function(frame) return frame.options end),
+}
 
 Oak.tutorialPaths = {
     welcome = {
@@ -38,42 +58,46 @@ Oak.tutorialPaths = {
     },
     groups = {
         pickDungeon,
-        { kind = "Group", title = "Groups that are forming", x = 100, y = -122,
-            text = "The Groups tab shows parties that already have members and are looking for more.",
-            outline = Around(function(frame) return frame.kindButtons.Group end) },
-        { kind = "Group", title = "Say what you can play", x = 350, y = -122,
-            text = "Pick your roles. The list then shows only groups with an open spot for at least one of them.",
-            outline = Around(function(frame) return frame.roleButtons.TANK end, function(frame) return frame.roleButtons.DAMAGER end) },
+        { kind = "Group", title = "Find groups that need you", x = 240, y = -122,
+            text = "The Groups tab shows parties looking for more players. Pick the roles you can play to see only groups with an open spot for you.",
+            outline = Around(function(frame) return frame.kindButtons.Group end, lastRole) },
         { kind = "Group", title = "Check the open spots", x = 70, y = -200,
             text = "Colored icons are players already in the group. Faded icons are spots it still needs. Point at a row to see who is in it.",
             outline = RolesColumn },
         { kind = "Group", title = "Ask to join", x = 330, y = -200,
-            text = "Click Whisper to message the group's leader. If you saved a whisper message in Options, it is sent right away.",
-            outline = actions },
-        listYourself,
+            text = "Whisper messages the group's leader. If you save a message in Options, it sends as soon as you click. Otherwise you type your own. Dimmed rows with a check are people you contacted in the last two hours.",
+            outline = Actions },
+        narrow, listYourself, writeNote, openOak,
     },
     players = {
         pickDungeon,
-        { kind = "Player", title = "Players looking for a group", x = 186, y = -122,
-            text = "The Players tab shows people on their own. Use it when you are building a group.",
-            outline = Around(function(frame) return frame.kindButtons.Player end) },
-        { kind = "Player", title = "Say what you need", x = 350, y = -122,
-            text = "Pick the roles your group is missing. The list then shows only players who offer at least one of them.",
-            outline = Around(function(frame) return frame.roleButtons.TANK end, function(frame) return frame.roleButtons.DAMAGER end) },
+        { kind = "Player", title = "Find players you need", x = 240, y = -122,
+            text = "The Players tab shows people on their own. Pick the roles your group is missing to see only players who offer one of them.",
+            outline = Around(function(frame) return frame.kindButtons.Player end, lastRole) },
         { kind = "Player", title = "Invite or whisper", x = 330, y = -200,
-            text = "Invite asks the player to join your group. The speech bubble whispers them first. In a group, only the leader or an assistant can invite.",
-            outline = actions },
-        listYourself,
+            text = "Invite asks them to join. In a group, only the leader or an assistant can. The speech bubble whispers them, and a message saved in Options sends right away. Dimmed rows with a check are people you contacted in the last two hours.",
+            outline = Actions },
+        narrow, listYourself, writeNote, openOak,
     },
 }
 
 local other = { groups = "players", players = "groups" }
 
+local function Steps(state)
+    if not state.finished[other[state.path]] then return Oak.tutorialPaths[state.path] end
+    local steps = {}
+    for _, step in ipairs(Oak.tutorialPaths[state.path]) do
+        if not step.shared then steps[#steps + 1] = step end
+    end
+    return steps
+end
+
 local function ShowStep()
     local state, panel, frame = Oak.tutorialState, Oak.tutorialPanel, Oak.frame
-    local path = Oak.tutorialPaths[state.path]
+    local path = Steps(state)
     local step = path[state.step]
     local welcome, last = state.path == "welcome", state.step == #path
+    if last and not welcome then state.finished[state.path] = true end
     if step.kind and Oak.filters.kind ~= step.kind then
         Oak.filters.kind = step.kind
         Oak.Refilter()
@@ -97,14 +121,13 @@ local function ShowStep()
     panel.next:SetShown(not welcome and not last)
     panel.again:SetShown(last and not welcome)
     panel.done:SetShown(last and not welcome)
-    panel.other:SetShown(last and not welcome and not state.seen[other[state.path]])
+    panel.other:SetShown(last and not welcome and not state.finished[other[state.path]])
     panel.other.label:SetText(state.path == "groups" and "Show finding players" or "Show finding groups")
 end
 
 local function Go(path, step)
     local state = Oak.tutorialState
     state.path, state.step = path, step
-    if path ~= "welcome" then state.seen[path] = true end
     ShowStep()
 end
 
@@ -161,13 +184,19 @@ end
 function Oak.SyncTutorial()
     if not Oak.tutorialPanel then return end
     local drawers = Oak.frame.drawers
-    Oak.tutorialPanel:SetShown(Oak.tutorialState ~= nil and not drawers.filters:IsShown() and not drawers.options:IsShown())
+    local covered = false
+    for _, drawer in pairs(drawers) do
+        if drawer:IsShown() and not Oak.panelSide then covered = true end
+    end
+    Oak.tutorialPanel:SetShown(Oak.tutorialState ~= nil and not covered)
 end
 
 function Oak.StartTutorial()
     if not Oak.tutorialPanel then BuildPanel() end
-    for _, drawer in pairs(Oak.frame.drawers) do drawer:Hide() end
-    Oak.tutorialState = { path = "welcome", step = 1, seen = {} }
+    for name, drawer in pairs(Oak.frame.drawers) do
+        if name ~= "filters" or not Oak.panelSide then drawer:Hide() end
+    end
+    Oak.tutorialState = { path = "welcome", step = 1, finished = {} }
     ShowStep()
     Oak.SyncTutorial()
 end
