@@ -29,6 +29,8 @@ jobs:
   announce:
     needs: release
     uses: ./.github/workflows/discord-release.yml
+    # Without this, the called workflow gets an empty DISCO_WEBHOOK.
+    secrets: inherit
     with:
       tag: ${{ github.ref_name }}
   release:
