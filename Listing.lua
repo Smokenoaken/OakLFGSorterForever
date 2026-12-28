@@ -399,23 +399,75 @@ local function ShowQuestMenu(owner)
     end)
 end
 
--- Adds "List in Oak" to the menu Blizzard shows when you right-click a quest in the log.
+local LIST_LABEL = "List in |cffe03d02OAK|r"
+
+local function FindQuest(questID)
+    for _, quest in ipairs(Oak.GetLogQuests()) do
+        if quest.id == questID then return quest end
+    end
+end
+
+function Oak.ListQuest(quest)
+    if not quest or not Oak.EnsureUI() then return end
+    Oak.frame:Show()
+    Oak.ToggleDrawer("listing", true)
+    Oak.UseQuest(quest)
+end
+
+local function AddQuestEntry(questID, menu)
+    local quest = questID and FindQuest(questID)
+    if quest then menu:CreateButton(LIST_LABEL, function() Oak.ListQuest(quest) end) end
+end
+
+-- Adds the entry to the menus Blizzard shows when you right-click a quest. EllesmereUI
+-- restyles the quest log but keeps Blizzard's rows and menu, so this covers it as well.
 if Menu and Menu.ModifyMenu then
-    Menu.ModifyMenu("MENU_QUEST_MAP_LOG_TITLE", function(owner, menu)
-        local questID = owner and owner.questID
-        if not questID then return end
-        for _, quest in ipairs(Oak.GetLogQuests()) do
-            if quest.id == questID then
-                menu:CreateButton("List in |cffe03d02OAK|r", function()
-                    if not Oak.EnsureUI() then return end
-                    Oak.frame:Show()
-                    Oak.ToggleDrawer("listing", true)
-                    Oak.UseQuest(quest)
-                end)
-                return
-            end
+    local function FromOwner(owner, menu) AddQuestEntry(owner and owner.questID, menu) end
+    Menu.ModifyMenu("MENU_QUEST_MAP_LOG_TITLE", FromOwner)
+    Menu.ModifyMenu("MENU_QUEST_LOG_POPUP_DETAIL_FRAME", FromOwner)
+    -- The tracker's menu doesn't say which quest it is for, so remember the one under the mouse.
+    if EventRegistry then
+        local hovered
+        EventRegistry:RegisterCallback("OnQuestBlockHeader.OnEnter", function(_, block) hovered = block end, Oak)
+        Menu.ModifyMenu("MENU_QUEST_OBJECTIVE_TRACKER", function(_, menu)
+            local header = hovered and hovered.HeaderButton
+            if header and header:IsMouseOver() then AddQuestEntry(hovered.id, menu) end
+        end)
+    end
+end
+
+-- EllesmereUI's own quest tracker has its own menu, which other addons can't add to. It does
+-- offer them a spot beside each quest title, so Oak puts a small button there.
+local TRACKER_ICON = 14
+function Oak.InstallQuestTracker()
+    if not EllesmereUI or not EllesmereUI.RegisterQuestTrackerRow then return end
+    local buttons = {}
+    EllesmereUI.RegisterQuestTrackerRow("OakLFGSorterForever", function(slot, questID)
+        local button = buttons[slot]
+        if not button then
+            button = CreateFrame("Button", nil, slot)
+            buttons[slot] = button
+            button:SetSize(TRACKER_ICON, TRACKER_ICON)
+            button:SetPoint("TOPRIGHT")
+            button.icon = button:CreateTexture(nil, "ARTWORK")
+            button.icon:SetAllPoints()
+            button.icon:SetTexture("Interface\\AddOns\\OakLFGSorterForever\\Media\\Logo.tga")
+            button:SetAlpha(0.6)
+            button:SetScript("OnClick", function(self) Oak.ListQuest(FindQuest(self.questID)) end)
+            button:SetScript("OnEnter", function(self)
+                self:SetAlpha(1)
+                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                GameTooltip:SetText(LIST_LABEL)
+                GameTooltip:Show()
+            end)
+            button:SetScript("OnLeave", function(self)
+                self:SetAlpha(0.6)
+                GameTooltip:Hide()
+            end)
         end
-    end)
+        button.questID = questID
+        button:SetShown(not C_QuestLog.IsComplete(questID))
+    end, TRACKER_ICON + 2)
 end
 
 -- Panel ------------------------------------------------------------------------------------

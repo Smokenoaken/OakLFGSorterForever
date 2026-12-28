@@ -99,8 +99,9 @@ LFGBrowseFrame.CategoryDropdown={GetValue=function() return 0 end}
 LFGBrowseFrame.ActivityDropdown={selectedValues={}}
 LFGBrowseFrame.UpdateResults=noop
 C_LFGList.GetAvailableActivities=function() return {7,8} end
-local questMenu
-Menu={ModifyMenu=function(tag,callback) questMenu=callback; assert(tag=="MENU_QUEST_MAP_LOG_TITLE") end}
+local questMenus, hoverHeader = {}, nil
+Menu={ModifyMenu=function(tag,callback) questMenus[tag]=callback end}
+EventRegistry={RegisterCallback=function(_,event,callback,owner) hoverHeader=function(...) callback(owner,...) end end}
 LFGBrowse_DoSearch=noop
 LFGListingFrame=object()
 LFGListingFrame.shown=false
@@ -546,7 +547,7 @@ check(realPanel.message.text == "", "no reminder when the note already names the
 LFGListingComment.EditBox.text = ""
 listed, Oak.results = Oak.results, {}
 Oak.frame:Hide()
-local questItems = {}
+local questItems, questMenu = {}, questMenus.MENU_QUEST_MAP_LOG_TITLE
 questMenu({ questID = 3 }, { CreateButton = function(_, label, callback) questItems[1] = callback end })
 questItems[1]()
 check(Oak.frame:IsShown() and realPanel:IsShown() and Oak.char.listing.category == 2, "quest log menu opens the filled panel")
@@ -556,6 +557,28 @@ questItems[1] = nil
 questMenu({}, { CreateButton = function() questItems[1] = true end })
 questMenu({ questID = 2 }, { CreateButton = function() questItems[1] = true end })
 check(not questItems[1], "waypoints and finished quests get no entry")
+local over = true
+hoverHeader({ id = 3, HeaderButton = { IsMouseOver = function() return over end } }, 3, true)
+local function TrackerMenu() questItems[1] = nil; questMenus.MENU_QUEST_OBJECTIVE_TRACKER(nil, { CreateButton = function() questItems[1] = true end }) end
+TrackerMenu()
+check(questItems[1], "Blizzard's tracker menu lists the hovered quest")
+over = false
+TrackerMenu()
+check(not questItems[1], "tracker menu ignores a quest the mouse has left")
+Oak.InstallQuestTracker()
+local rowHook
+EllesmereUI = { RegisterQuestTrackerRow = function(id, callback, width) assert(id == "OakLFGSorterForever" and width <= 64); rowHook = callback; return true end }
+Oak.InstallQuestTracker()
+local trackerSlot, made, RealCreate = object(), nil, CreateFrame
+CreateFrame = function(...) made = RealCreate(...); return made end
+rowHook(trackerSlot, 1)
+CreateFrame = RealCreate
+local trackerButton = made
+Oak.ToggleDrawer("listing", false)
+trackerButton.scripts.OnClick(trackerButton)
+check(realPanel:IsShown() and Oak.char.listing.category == 116, "EllesmereUI's tracker button lists that quest")
+rowHook(trackerSlot, 2)
+check(made == trackerButton and not trackerButton:IsShown(), "reused tracker row hides the button for a finished quest")
 C_LFGList.GetAvailableCategories = function() return {2} end
 LFGListingFrame:Show()
 check(LFGListingComment.parent == noteHome and LFGListingComment.width == 394 and LFGListingComment.EditBox.width == 376

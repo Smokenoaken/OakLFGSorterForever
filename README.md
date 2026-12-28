@@ -62,6 +62,8 @@ one is missing.
   the normal window as a backup. Use `/sorter` to return.
 - From a quest, or right-clicking a quest in the log, fills in the listing for it. The
   activity is matched by the zone or dungeon name the quest log files the quest under.
+  Works in Blizzard's tracker too. EllesmereUI's custom tracker shows a small Oak button
+  beside each unfinished quest, through its public row API.
 - Whisper messages can use `{role}`, `{activity}`, `{level}`, `{class}`, and `{name}`.
   Groups and players each have their own message.
 - Filters, category, activities, and sorting are saved per character. The last search

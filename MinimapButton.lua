@@ -78,6 +78,7 @@ loader:RegisterEvent("PLAYER_LOGIN")
 loader:SetScript("OnEvent", function(self)
     self:UnregisterAllEvents()
     CreateButton()
+    Oak.InstallQuestTracker()
 end)
 
 -- Blizzard's LFG eye -----------------------------------------------------------------------
