@@ -5,4 +5,4 @@
 - Separate whisper messages for groups and players, with {role}, {activity}, {level}, {class}, and {name} filled in.
 - Filters can stay open beside the window. Turn it on in the Filters panel.
 - Left-clicking Blizzard's LFG eye opens Oak. Turn it off in Options. Right-click still works as before.
-- List a group for a quest: right-click it in your quest log or tracker, or use From a quest in the listing panel. Oak picks the zone or dungeon. EllesmereUI's quest tracker gets a small Oak button on each quest instead.
+- List a group for a quest: right-click it in your quest log or tracker, or use From a quest in the listing panel. Oak picks the zone or dungeon, and attaches the quest so other Oak users see its name. EllesmereUI's quest tracker gets a small Oak button on each quest instead.

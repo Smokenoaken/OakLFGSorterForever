@@ -30,6 +30,35 @@ function Oak.ListingsLocked()
     return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false
 end
 
+-- Quest names the game hasn't loaded yet arrive with QUEST_DATA_LOAD_RESULT.
+local requestedQuests = {}
+
+function Oak.GetQuestTitle(questID)
+    if not questID or questID == 0 then return end
+    local title = C_QuestLog.GetTitleForQuestID(questID)
+    if title and title ~= "" then return title end
+    if not requestedQuests[questID] then
+        requestedQuests[questID] = true
+        C_QuestLog.RequestLoadQuestByID(questID)
+    end
+end
+
+local function SetSearchText(result)
+    result.searchText = string.lower(table.concat({ result.name, result.activity, result.quest or "", result.note, result.style, result.zone }, " "))
+end
+
+-- Fills in a quest name that arrived late. Returns true when a listing changed.
+function Oak.UpdateQuestTitle(questID)
+    local title, changed = Oak.GetQuestTitle(questID), false
+    for _, result in ipairs(title and Oak.results or {}) do
+        if result.questID == questID and result.quest ~= title then
+            result.quest, changed = title, true
+            SetSearchText(result)
+        end
+    end
+    return changed
+end
+
 function Oak.ReadResult(id)
     local info = C_LFGList.GetSearchResultInfo(id)
     if not info or info.isDelisted then return end
@@ -63,11 +92,11 @@ function Oak.ReadResult(id)
         zone = player and player.areaName or "",
         size = info.numMembers, maxPlayers = maxPlayers, kind = solo and "Player" or "Group",
         activity = table.concat(activities, ", "), activityNames = activities, activityIDs = activityIDs,
-        note = info.comment or "",
+        note = info.comment or "", questID = info.questID, quest = Oak.GetQuestTitle(info.questID),
         style = style or "", age = info.age or 0, roles = roles, memberCounts = counts,
         hasSelf = info.hasSelf, friendly = info.newPlayerFriendly,
     }
-    result.searchText = string.lower(table.concat({ result.name, result.activity, result.note, result.style, result.zone }, " "))
+    SetSearchText(result)
     return result
 end
 

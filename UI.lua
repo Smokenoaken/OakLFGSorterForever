@@ -188,6 +188,7 @@ local function Tooltip(row)
     GameTooltip:AddLine((result.kind == "Group" and "Leader zone: " or "Zone: ") .. (result.zone ~= "" and result.zone or "Unknown"), 0.88, 0.77, 0.53)
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
+    if result.quest then GameTooltip:AddLine("Quest: " .. result.quest, 1, 0.82, 0, true) end
     if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
     local needed = {}
     for _, role in ipairs(Oak.roles) do
@@ -772,6 +773,14 @@ local function RenderRoles(row, result)
     end
 end
 
+local function NoteText(result)
+    if not result.quest then return result.note ~= "" and result.note or result.style end
+    if result.note == "" then return result.quest end
+    -- Many leaders type the quest's name too.
+    if result.note:lower():find(result.quest:lower(), 1, true) then return result.note end
+    return result.quest .. ": " .. result.note
+end
+
 local function Detail(result)
     if result.kind == "Player" then return ClassName(result.class) end
     if result.maxPlayers and result.maxPlayers >= result.size then
@@ -796,7 +805,7 @@ function Oak.RenderRows()
             row.fields.detail:SetText(Detail(result))
             row.fields.level:SetText(result.level > 0 and result.level or "-")
             row.fields.activity:SetText(result.activity)
-            row.fields.note:SetText(result.note ~= "" and result.note or result.style)
+            row.fields.note:SetText(NoteText(result))
             row.fields.age:SetText(result.age < 60 and "<1m" or math.floor(result.age / 60) .. "m")
             row.fields.zone:SetText(result.zone and result.zone ~= "" and result.zone or "Unknown")
             RenderRoles(row, result)

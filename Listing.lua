@@ -172,6 +172,12 @@ local function ReadNote()
     return text
 end
 
+-- The quest that goes out with the listing, unless it was finished or dropped since.
+local function AttachedQuest()
+    local quest = Oak.listingQuest
+    if quest and C_QuestLog.IsOnQuest(quest.id) and not C_QuestLog.IsComplete(quest.id) then return quest end
+end
+
 -- Form -------------------------------------------------------------------------------------
 
 function Oak.LoadActiveListing()
@@ -182,6 +188,8 @@ function Oak.LoadActiveListing()
     form.category, form.activities = info.categoryID, Copy(entry.activityIDs)
     form.friendly, form.voice = entry.newPlayerFriendly or false, entry.voiceMode or 0
     if entry.generalPlaystyle and entry.generalPlaystyle > 0 then form.playstyle = entry.generalPlaystyle end
+    local questTitle = Oak.GetQuestTitle(entry.questID)
+    Oak.listingQuest = questTitle and { id = entry.questID, title = questTitle } or nil
     return true
 end
 
@@ -225,13 +233,20 @@ local function MatchVoiceProvider(mode)
     if provider and tonumber(GetCVar("voiceProvider")) ~= provider then SetCVar("voiceProvider", provider) end
 end
 
-local function Attempt(kind)
-    local attempt = { kind = kind }
+-- The game may refuse a quest on some listings. Take it off so the next click posts without it.
+local function Refused(attempt, message)
+    if not attempt.quest then return message end
+    Oak.listingQuest = nil
+    return "The game didn't post this with the quest attached, so Oak took the quest off. Click again to post without it."
+end
+
+local function Attempt(kind, quest)
+    local attempt = { kind = kind, quest = quest }
     Oak.listingAttempt, Oak.listingMessage = attempt, nil
     C_Timer.After(8, function()
         if Oak.listingAttempt ~= attempt then return end
         Oak.listingAttempt = nil
-        Oak.listingMessage = "The game didn't answer. Try again, or use Blizzard's finder."
+        Oak.listingMessage = Refused(attempt, "The game didn't answer. Try again, or use Blizzard's finder.")
         Oak.Render()
     end)
 end
@@ -247,14 +262,16 @@ function Oak.PostListing()
     local form = Form()
     local active = C_LFGList.HasActiveEntryInfo()
     MatchVoiceProvider(form.voice)
-    Attempt(active and "update" or "create")
+    local quest = AttachedQuest()
+    Attempt(active and "update" or "create", quest)
     local success = C_LFGList[active and "UpdateListing" or "CreateListing"]({
         activityIDs = Oak.GetListingActivities(),
+        questID = quest and quest.id,
         newPlayerFriendly = form.friendly or false,
         generalPlaystyle = form.playstyle,
         voiceMode = form.voice or 0,
     })
-    if success == false then return Failed("The game refused the listing. Check your choices and note.") end
+    if success == false then return Failed(Refused(Oak.listingAttempt, "The game refused the listing. Check your choices and note.")) end
     if not InParty() then SetSoloRoles(Oak.GetMyRoles()) end
     Oak.Render()
 end
@@ -289,7 +306,7 @@ function Oak.UseSavedListing(saved)
     local form = Form()
     form.category, form.activities, form.playstyle = saved.category, Copy(saved.activities), saved.playstyle
     form.friendly, form.voice = saved.friendly, saved.voice
-    Oak.listingMessage = nil
+    Oak.listingMessage, Oak.listingQuest = nil, nil
     if saved.note ~= "" and ReadNote() ~= saved.note then
         Oak.listingMessage = "WoW doesn't let addons fill in the note. Yours was:\n" .. saved.note
     end
@@ -362,6 +379,7 @@ end
 
 function Oak.UseQuest(quest)
     local form, place = Form(), quest.zone
+    Oak.listingQuest = { id = quest.id, title = quest.title }
     local category, activities = Oak.FindActivitiesByName(place)
     if not category then
         place = GetRealZoneText()
@@ -370,7 +388,7 @@ function Oak.UseQuest(quest)
     local note = ReadNote()
     local message = ""
     if not note or not note:lower():find(quest.title:lower(), 1, true) then
-        message = "Type the quest in your note:\n" .. quest.title
+        message = "Oak shows this quest to other Oak users. For everyone else, type it in your note:\n" .. quest.title
     end
     if category then
         form.category, form.activities = category, activities
@@ -390,6 +408,13 @@ local function ShowQuestMenu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, menu)
         menu:CreateTitle("List for a quest")
         menu:SetScrollMode(360)
+        local attached = AttachedQuest()
+        if attached then
+            menu:CreateButton("Take off " .. attached.title, function()
+                Oak.listingQuest, Oak.listingMessage = nil, nil
+                Oak.Render()
+            end)
+        end
         local quests = Oak.GetLogQuests()
         if #quests == 0 then menu:CreateTitle("No unfinished quests in your log") end
         for _, quest in ipairs(quests) do
@@ -484,7 +509,7 @@ local function ShowCategoryMenu(owner)
             local info = C_LFGList.GetLfgCategoryInfo(id)
             if info and #LFGUtil_GetFilteredActivities(id) > 0 then
                 menu:CreateRadio(info.name, function() return Form().category == id end, function()
-                    if Form().category ~= id then Form().category, Form().activities = id, {} end
+                    if Form().category ~= id then Form().category, Form().activities, Oak.listingQuest = id, {}, nil end
                     Changed()
                 end)
             end
@@ -633,7 +658,7 @@ function Oak.OnListingEvent(_, event, first, second)
         end
         return
     elseif event == "LFG_LIST_ENTRY_CREATION_FAILED" then
-        if attempt then Failed("The game couldn't post your listing. Check your choices and note.") end
+        if attempt then Failed(Refused(attempt, "The game couldn't post your listing. Check your choices and note.")) end
         return
     elseif event == "LFG_LIST_ROLE_UPDATE" then
         -- Changed somewhere else, such as Blizzard's finder.
@@ -648,6 +673,14 @@ function Oak.OnListingEvent(_, event, first, second)
             Oak.LoadActiveListing()
             if first or attempt then
                 Oak.listingMessage = attempt and attempt.kind == "update" and "Your listing is updated." or "Your listing is posted."
+                if attempt and attempt.quest then
+                    local entry = not Oak.ListingsLocked() and C_LFGList.GetActiveEntryInfo()
+                    if entry and entry.questID == attempt.quest.id then
+                        Oak.listingMessage = Oak.listingMessage .. "\nQuest attached: " .. attempt.quest.title
+                    elseif entry then
+                        Oak.listingMessage = Oak.listingMessage .. "\nThe game left the quest off, so only your note can name it."
+                    end
+                end
             end
             -- Blizzard's finder searches for a new listing's activities right away, and both
             -- windows share results. Follow it so Oak's category matches what the list shows.
@@ -679,6 +712,8 @@ function Oak.RenderListing()
     drawer.activity.label:SetText(NoteRequired() and "Described in your note" or ActivityLabel(Oak.GetListingActivities()))
     drawer.playstyle.label:SetText(form.playstyle and GetGeneralPlaystyleString(form.playstyle) or "Choose")
     drawer.voice.label:SetText(VoiceLabel(form.voice))
+    local quest = AttachedQuest()
+    drawer.quest.label:SetText(quest and quest.title or "From a quest")
     drawer.category:SetEnabled(editable)
     drawer.activity:SetEnabled(editable and form.category ~= nil and not NoteRequired())
     drawer.playstyle:SetEnabled(editable)
