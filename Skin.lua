@@ -142,10 +142,27 @@ function Oak.Icon(parent, name, size, color)
     return icon
 end
 
-function Oak.RoleIcon(parent, role, size)
+local roleColors = { TANK = Hex("7db1ff"), HEALER = Hex("62d493"), DAMAGER = Hex("ff8d7c") }
+
+-- style is "blizzard", "outline", or "open" for a spot a group still needs.
+-- Without one, the icon follows the choice in Options.
+function Oak.SetRoleIcon(icon, role, style)
+    style = style or Oak.db.roleIcons
+    if style == "outline" or style == "open" then
+        icon:SetTexture(Oak.roleTextures[role])
+        icon:SetTexCoord(0, 1, 0, 1)
+        if style == "open" then icon:SetVertexColor(Oak.Color("hollow"))
+        else icon:SetVertexColor(unpack(roleColors[role])) end
+    else
+        icon:SetVertexColor(1, 1, 1, 1)
+        icon:SetAtlas(Oak.roleAtlases[role])
+    end
+end
+
+function Oak.RoleIcon(parent, role, size, style)
     local icon = parent:CreateTexture(nil, "ARTWORK")
     icon:SetSize(size, size)
-    icon:SetAtlas(Oak.roleAtlases[role])
+    Oak.Paint(function() Oak.SetRoleIcon(icon, role, style) end)
     return icon
 end
 

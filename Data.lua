@@ -7,7 +7,7 @@ Oak.roleAtlases = {
     HEALER = "groupfinder-icon-role-micro-heal",
     DAMAGER = "groupfinder-icon-role-micro-dps",
 }
-Oak.openRoleTextures = {
+Oak.roleTextures = {
     TANK = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedTank.tga",
     HEALER = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedHealer.tga",
     DAMAGER = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedDamager.tga",

@@ -244,6 +244,7 @@ loader:SetScript("OnEvent", function(self, _, name)
         if Oak.db.autoOpen == nil then Oak.db.autoOpen = false end
         if Oak.db.customWhisper == nil then Oak.db.customWhisper = "" end
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
+        if Oak.db.roleIcons ~= "outline" then Oak.db.roleIcons = "blizzard" end
         if Oak.db.tutorial == nil then Oak.db.tutorial = true end
         SLASH_OAKLFGFOREVER1 = "/sorter"
         SLASH_OAKLFGFOREVER2 = "/oaklfgforever"

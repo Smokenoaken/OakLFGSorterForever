@@ -1,3 +1,7 @@
+## 0.2.1
+
+- Role icons can now use Blizzard's art or an outlined style. Choose in Options.
+
 ## 0.2.0
 
 - New layout with modern and classic looks. Switch in Options; modern also offers accent colors.
