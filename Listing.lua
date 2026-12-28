@@ -31,13 +31,24 @@ local function NoteRequired()
     return info and info.autoChooseActivity or false
 end
 
+-- Activities to choose from: those for your level, plus any already selected, such as a
+-- quest's zone that is outside it.
+local function OfferedActivities()
+    local offered, seen, wanted = LFGUtil_GetFilteredActivities(Form().category), {}, {}
+    for _, id in ipairs(offered) do seen[id] = true end
+    for _, id in ipairs(Form().activities) do wanted[id] = true end
+    for _, id in ipairs(C_LFGList.GetAvailableActivities(Form().category)) do
+        if wanted[id] and not seen[id] then offered[#offered + 1] = id end
+    end
+    return offered, wanted
+end
+
 -- Selected activities that the game currently offers this character.
 function Oak.GetListingActivities()
-    local form, selected, wanted = Form(), {}, {}
+    local form, selected = Form(), {}
     if not form.category then return selected end
-    local available = LFGUtil_GetFilteredActivities(form.category)
-    if NoteRequired() then return available end
-    for _, id in ipairs(form.activities) do wanted[id] = true end
+    if NoteRequired() then return LFGUtil_GetFilteredActivities(form.category) end
+    local available, wanted = OfferedActivities()
     for _, id in ipairs(available) do
         if wanted[id] then selected[#selected + 1] = id end
     end
@@ -303,6 +314,110 @@ local function ShowSavedMenu(owner)
     end)
 end
 
+-- Quests -----------------------------------------------------------------------------------
+-- Quests are listed under the zone or dungeon the quest log files them in.
+
+function Oak.GetLogQuests()
+    local quests, zone = {}, nil
+    for index = 1, (C_QuestLog.GetNumQuestLogEntries()) do
+        local info = C_QuestLog.GetInfo(index)
+        if info and info.isHeader then
+            zone = info.title
+        elseif info and not info.isHidden and not info.isInternalOnly and not info.isTask and not C_QuestLog.IsComplete(info.questID) then
+            quests[#quests + 1] = { id = info.questID, title = info.title, level = info.level, zone = zone or "", group = info.suggestedGroup or 0 }
+        end
+    end
+    -- Quests meant for a group come first. The rest stay in quest log order.
+    for index, quest in ipairs(quests) do quest.order = index end
+    table.sort(quests, function(a, b)
+        if (a.group > 1) ~= (b.group > 1) then return a.group > 1 end
+        return a.order < b.order
+    end)
+    return quests
+end
+
+local function PlaceName(name) return ((name or ""):lower():gsub("^the ", "")) end
+
+-- Returns the category and activities named after a zone or dungeon. Dungeons split into
+-- wings have one activity per wing, and all of them are returned.
+function Oak.FindActivitiesByName(name)
+    local place = PlaceName(name)
+    if place == "" then return end
+    local wingCategory, wings
+    for _, category in ipairs(C_LFGList.GetAvailableCategories()) do
+        local categoryInfo = C_LFGList.GetLfgCategoryInfo(category)
+        if categoryInfo and not categoryInfo.autoChooseActivity then
+            local matches = {}
+            for _, id in ipairs(C_LFGList.GetAvailableActivities(category)) do
+                local info = C_LFGList.GetActivityInfoTable(id)
+                local short, full = PlaceName(info and info.shortName), PlaceName(info and info.fullName)
+                if short == place or full == place then return category, { id } end
+                if short:sub(1, #place) == place or full:sub(1, #place) == place then matches[#matches + 1] = id end
+            end
+            if not wings and #matches > 0 and #matches <= MAX_ACTIVITIES then wingCategory, wings = category, matches end
+        end
+    end
+    return wingCategory, wings
+end
+
+function Oak.UseQuest(quest)
+    local form, place = Form(), quest.zone
+    local category, activities = Oak.FindActivitiesByName(place)
+    if not category then
+        place = GetRealZoneText()
+        category, activities = Oak.FindActivitiesByName(place)
+    end
+    local note = ReadNote()
+    local message = ""
+    if not note or not note:lower():find(quest.title:lower(), 1, true) then
+        message = "Type the quest in your note:\n" .. quest.title
+    end
+    if category then
+        form.category, form.activities = category, activities
+        if place ~= quest.zone then message = message .. "\nListed under your current zone, " .. place .. "." end
+    else
+        form.activities = {}
+        message = message .. "\nNo activity matches " .. quest.zone .. ". Pick one above."
+    end
+    form.playstyle = form.playstyle or 2 -- Relaxed
+    message = message:gsub("^\n", "")
+    Oak.listingMessage = message ~= "" and message or nil
+    if borrowed then LFGListingComment.EditBox:SetFocus() end
+    Oak.Render()
+end
+
+local function ShowQuestMenu(owner)
+    MenuUtil.CreateContextMenu(owner, function(_, menu)
+        menu:CreateTitle("List for a quest")
+        menu:SetScrollMode(360)
+        local quests = Oak.GetLogQuests()
+        if #quests == 0 then menu:CreateTitle("No unfinished quests in your log") end
+        for _, quest in ipairs(quests) do
+            local group = quest.group > 1 and ", group of " .. quest.group or ""
+            menu:CreateButton(string.format("%s (%d%s)", quest.title, quest.level, group), function() Oak.UseQuest(quest) end)
+        end
+    end)
+end
+
+-- Adds "List in Oak" to the menu Blizzard shows when you right-click a quest in the log.
+if Menu and Menu.ModifyMenu then
+    Menu.ModifyMenu("MENU_QUEST_MAP_LOG_TITLE", function(owner, menu)
+        local questID = owner and owner.questID
+        if not questID then return end
+        for _, quest in ipairs(Oak.GetLogQuests()) do
+            if quest.id == questID then
+                menu:CreateButton("List in |cffe03d02OAK|r", function()
+                    if not Oak.EnsureUI() then return end
+                    Oak.frame:Show()
+                    Oak.ToggleDrawer("listing", true)
+                    Oak.UseQuest(quest)
+                end)
+                return
+            end
+        end
+    end)
+end
+
 -- Panel ------------------------------------------------------------------------------------
 
 local function Changed()
@@ -336,7 +451,7 @@ local function ShowActivityMenu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, menu)
         menu:CreateTitle("Activities")
         menu:SetScrollMode(360)
-        for _, id in ipairs(LFGUtil_GetFilteredActivities(Form().category)) do
+        for _, id in ipairs((OfferedActivities())) do
             local info = C_LFGList.GetActivityInfoTable(id)
             if info then
                 menu:CreateCheckbox(LFGUtil_GetActivityInfoName(info) .. Levels(info), function()
@@ -416,7 +531,9 @@ function Oak.BuildListing(frame)
         Changed()
     end)
     drawer.friendly:SetPoint("TOPLEFT", MARGIN, -350)
-    drawer.saved = Button(drawer, "Saved listings", WIDTH, ShowSavedMenu, { arrow = true })
+    drawer.quest = Button(drawer, "From a quest", HALF, ShowQuestMenu, { arrow = true })
+    drawer.quest:SetPoint("TOPRIGHT", -MARGIN, -384)
+    drawer.saved = Button(drawer, "Saved listings", HALF, ShowSavedMenu, { arrow = true })
     drawer.saved:SetPoint("TOPLEFT", MARGIN, -384)
     drawer.message = Text(drawer, 12, "body")
     drawer.message:SetPoint("TOPLEFT", MARGIN, -424)
@@ -496,7 +613,7 @@ function Oak.RenderListing()
     local drawer = Oak.frame.drawers.listing
     if not drawer:IsShown() then return end
     if Oak.ListingsLocked() then
-        for _, control in ipairs({ "category", "activity", "playstyle", "voice", "friendly", "saved", "post", "remove" }) do
+        for _, control in ipairs({ "category", "activity", "playstyle", "voice", "friendly", "saved", "quest", "post", "remove" }) do
             drawer[control]:SetEnabled(false)
         end
         drawer.message:SetText(Oak.GetListingProblem())
@@ -516,6 +633,7 @@ function Oak.RenderListing()
     drawer.voice:SetEnabled(editable)
     drawer.friendly:SetEnabled(editable)
     drawer.saved:SetEnabled(editable)
+    drawer.quest:SetEnabled(editable)
     drawer.friendly:Refresh()
     drawer.roleHeading:SetText(party and "Your role" or "Your roles")
     local roles = Oak.GetMyRoles()
@@ -530,7 +648,9 @@ function Oak.RenderListing()
 
     local problem = Oak.GetListingProblem()
     local waiting = Oak.listingAttempt ~= nil
-    drawer.message:SetText(waiting and "Waiting for the game..." or Oak.listingMessage or problem
+    local message = Oak.listingMessage
+    if message and problem and message ~= problem then message = message .. "\n" .. problem end
+    drawer.message:SetText(waiting and "Waiting for the game..." or message or problem
         or not canWrite and "Blizzard needs an authenticator on your account for notes." or "")
     drawer.post.label:SetText(active and "Update" or party and "Post group" or "Post")
     drawer.post:SetEnabled(not problem and not waiting)

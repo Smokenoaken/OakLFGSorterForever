@@ -98,6 +98,9 @@ LFGBrowseFrame=object()
 LFGBrowseFrame.CategoryDropdown={GetValue=function() return 0 end}
 LFGBrowseFrame.ActivityDropdown={selectedValues={}}
 LFGBrowseFrame.UpdateResults=noop
+C_LFGList.GetAvailableActivities=function() return {7,8} end
+local questMenu
+Menu={ModifyMenu=function(tag,callback) questMenu=callback; assert(tag=="MENU_QUEST_MAP_LOG_TITLE") end}
 LFGBrowse_DoSearch=noop
 LFGListingFrame=object()
 LFGListingFrame.shown=false
@@ -504,6 +507,56 @@ LFGListingComment.EditBox.text = ""
 realPanel.saved.scripts.OnClick(realPanel.saved)
 Oak.UseSavedListing(Oak.char.savedListings[1])
 check(#Oak.char.listing.activities == 2 and Oak.char.listing.playstyle == 3 and realPanel.message.text:find("LF tank, chill run", 1, true), "saved listing returns with a reminder of its note")
+-- Listing for a quest
+local questLog = {
+    { isHeader = true, title = "Hillsbrad Foothills" },
+    { questID = 1, title = "Battle of Hillsbrad", level = 26, suggestedGroup = 0 },
+    { questID = 2, title = "Finished", level = 26, suggestedGroup = 0, done = true },
+    { isHeader = true, title = "Scarlet Monastery" },
+    { questID = 3, title = "Into the Scarlet Monastery", level = 42, suggestedGroup = 5 },
+    { isHeader = true, title = "Druid" },
+    { questID = 4, title = "Class Quest", level = 30, suggestedGroup = 0 },
+}
+C_QuestLog = { GetNumQuestLogEntries = function() return #questLog, 4 end, GetInfo = function(i) return questLog[i] end,
+    IsComplete = function(id) return id == 2 end }
+local places = { [7] = "Scarlet Monastery - Library", [8] = "Scarlet Monastery - Armory", [20] = "Hillsbrad Foothills", [21] = "The Barrens" }
+C_LFGList.GetAvailableCategories = function() return {2, 116} end
+C_LFGList.GetAvailableActivities = function(category) return category == 2 and {7, 8} or {20, 21} end
+C_LFGList.GetActivityInfoTable = function(id) return { name = places[id], shortName = "", fullName = places[id], categoryID = id < 20 and 2 or 116, maxNumPlayers = 5 } end
+LFGUtil_GetFilteredActivities = function(category) return category == 2 and {7, 8} or {21} end
+GetRealZoneText = function() return "The Barrens" end
+local focused
+LFGListingComment.EditBox.SetFocus = function() focused = true end
+local quests = Oak.GetLogQuests()
+check(#quests == 3 and quests[1].id == 3 and quests[2].zone == "Hillsbrad Foothills", "unfinished quests, group quests first")
+realPanel.quest.scripts.OnClick(realPanel.quest)
+menuItems["Into the Scarlet Monastery (42, group of 5)"]()
+check(Oak.char.listing.category == 2 and #Oak.GetListingActivities() == 2, "dungeon quest selects every wing")
+check(focused and realPanel.message.text:find("Into the Scarlet Monastery", 1, true) and realPanel.post.enabled, "quest name is shown for the note and the listing is ready")
+menuItems["Battle of Hillsbrad (26)"]()
+check(Oak.char.listing.category == 116 and Oak.GetListingActivities()[1] == 20 and realPanel.activity.label.text == "Hillsbrad Foothills", "zone outside the level filter still works")
+menuItems["Class Quest (30)"]()
+check(Oak.GetListingActivities()[1] == 21 and realPanel.message.text:find("current zone", 1, true), "class quests use the current zone")
+GetRealZoneText = function() return "Nowhere" end
+menuItems["Class Quest (30)"]()
+check(not realPanel.post.enabled and realPanel.message.text:find("No activity matches", 1, true) and realPanel.message.text:find("Pick at least one", 1, true), "unmatched quest asks for an activity")
+LFGListingComment.EditBox.text = "LF2M battle of hillsbrad"
+menuItems["Battle of Hillsbrad (26)"]()
+check(realPanel.message.text == "", "no reminder when the note already names the quest")
+LFGListingComment.EditBox.text = ""
+listed, Oak.results = Oak.results, {}
+Oak.frame:Hide()
+local questItems = {}
+questMenu({ questID = 3 }, { CreateButton = function(_, label, callback) questItems[1] = callback end })
+questItems[1]()
+check(Oak.frame:IsShown() and realPanel:IsShown() and Oak.char.listing.category == 2, "quest log menu opens the filled panel")
+Oak.results = listed
+Oak.Refilter()
+questItems[1] = nil
+questMenu({}, { CreateButton = function() questItems[1] = true end })
+questMenu({ questID = 2 }, { CreateButton = function() questItems[1] = true end })
+check(not questItems[1], "waypoints and finished quests get no entry")
+C_LFGList.GetAvailableCategories = function() return {2} end
 LFGListingFrame:Show()
 check(LFGListingComment.parent == noteHome and LFGListingComment.width == 394 and LFGListingComment.EditBox.width == 376
     and LFGListingComment.point[1] == "BOTTOM" and LFGListingComment.point[5] == 55 and realPanel.noteHelp:IsShown(), "Blizzard's window gets its note box back")

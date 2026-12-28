@@ -28,7 +28,7 @@ local openOak = {
 }
 local listYourself = {
     title = "Let others find you", x = 150, y = -360,
-    text = "List yourself so groups and players can contact you too. To narrow the list by zone, class, or armor, open Filters at the top right.",
+    text = "List yourself or your group so others can contact you too. For help with a quest, right-click it in your quest log and pick List in OAK.",
     outline = Around(function(frame) return frame.list end),
 }
 local actions = function(outline, frame)

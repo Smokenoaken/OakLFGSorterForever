@@ -60,6 +60,8 @@ one is missing.
   only a group's leader can post for it. The note is Blizzard's own text box, shown
   inside the panel, because WoW blocks addons from writing it. Blizzard's finder opens
   the normal window as a backup. Use `/sorter` to return.
+- From a quest, or right-clicking a quest in the log, fills in the listing for it. The
+  activity is matched by the zone or dungeon name the quest log files the quest under.
 - Whisper messages can use `{role}`, `{activity}`, `{level}`, `{class}`, and `{name}`.
   Groups and players each have their own message.
 - Filters, category, activities, and sorting are saved per character. The last search
