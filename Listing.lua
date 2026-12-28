@@ -172,6 +172,12 @@ local function ReadNote()
     return text
 end
 
+-- The quest this listing is for, while the note doesn't name it yet.
+local function UnnamedQuest()
+    local title, note = Oak.listingQuest, ReadNote()
+    if title and note and not note:lower():find(title:lower(), 1, true) then return title end
+end
+
 -- Form -------------------------------------------------------------------------------------
 
 function Oak.LoadActiveListing()
@@ -248,6 +254,8 @@ function Oak.PostListing()
     local active = C_LFGList.HasActiveEntryInfo()
     MatchVoiceProvider(form.voice)
     Attempt(active and "update" or "create")
+    Oak.listingAttempt.quest = UnnamedQuest()
+    -- Never add questID: Forever accepts the call and then lists nothing.
     local success = C_LFGList[active and "UpdateListing" or "CreateListing"]({
         activityIDs = Oak.GetListingActivities(),
         newPlayerFriendly = form.friendly or false,
@@ -262,6 +270,7 @@ end
 function Oak.RemoveListing()
     if Oak.listingAttempt or InCombatLockdown() or not CanEdit() or not C_LFGList.HasActiveEntryInfo() then return end
     Attempt("remove")
+    Oak.listingQuest = nil
     C_LFGList.RemoveListing()
     Oak.Render()
 end
@@ -289,7 +298,7 @@ function Oak.UseSavedListing(saved)
     local form = Form()
     form.category, form.activities, form.playstyle = saved.category, Copy(saved.activities), saved.playstyle
     form.friendly, form.voice = saved.friendly, saved.voice
-    Oak.listingMessage = nil
+    Oak.listingMessage, Oak.listingQuest = nil, nil
     if saved.note ~= "" and ReadNote() ~= saved.note then
         Oak.listingMessage = "WoW doesn't let addons fill in the note. Yours was:\n" .. saved.note
     end
@@ -367,9 +376,9 @@ function Oak.UseQuest(quest)
         place = GetRealZoneText()
         category, activities = Oak.FindActivitiesByName(place)
     end
-    local note = ReadNote()
+    Oak.listingQuest = quest.title
     local message = ""
-    if not note or not note:lower():find(quest.title:lower(), 1, true) then
+    if not ReadNote() or UnnamedQuest() then
         message = "Type the quest in your note:\n" .. quest.title
     end
     if category then
@@ -484,7 +493,7 @@ local function ShowCategoryMenu(owner)
             local info = C_LFGList.GetLfgCategoryInfo(id)
             if info and #LFGUtil_GetFilteredActivities(id) > 0 then
                 menu:CreateRadio(info.name, function() return Form().category == id end, function()
-                    if Form().category ~= id then Form().category, Form().activities = id, {} end
+                    if Form().category ~= id then Form().category, Form().activities, Oak.listingQuest = id, {}, nil end
                     Changed()
                 end)
             end
@@ -648,6 +657,9 @@ function Oak.OnListingEvent(_, event, first, second)
             Oak.LoadActiveListing()
             if first or attempt then
                 Oak.listingMessage = attempt and attempt.kind == "update" and "Your listing is updated." or "Your listing is posted."
+                if attempt and attempt.quest then
+                    Oak.listingMessage = Oak.listingMessage .. "\nOthers can't see which quest it's for. Type this in your note, then click Update:\n" .. attempt.quest
+                end
             end
             -- Blizzard's finder searches for a new listing's activities right away, and both
             -- windows share results. Follow it so Oak's category matches what the list shows.

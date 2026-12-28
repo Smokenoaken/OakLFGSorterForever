@@ -545,6 +545,19 @@ LFGListingComment.EditBox.text = "LF2M battle of hillsbrad"
 menuItems["Battle of Hillsbrad (26)"]()
 check(realPanel.message.text == "", "no reminder when the note already names the quest")
 LFGListingComment.EditBox.text = ""
+-- A quest listing without the quest's name in its note says so after posting.
+entry = nil
+menuItems["Into the Scarlet Monastery (42, group of 5)"]()
+Click("post")
+check(postedHow == "create" and posted.questID == nil, "the quest's ID is never sent")
+entry = { activityIDs = {7, 8}, generalPlaystyle = 2 }
+Listed("LFG_LIST_ACTIVE_ENTRY_UPDATE", true)
+check(realPanel.message.text:find("click Update:\nInto the Scarlet Monastery", 1, true), "posting without the quest's name explains how to add it")
+LFGListingComment.EditBox.text = "Into the Scarlet Monastery"
+Click("post")
+Listed("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+check(postedHow == "update" and realPanel.message.text == "Your listing is updated.", "no reminder once the note names the quest")
+LFGListingComment.EditBox.text, entry = "", nil
 listed, Oak.results = Oak.results, {}
 Oak.frame:Hide()
 local questItems, questMenu = {}, questMenus.MENU_QUEST_MAP_LOG_TITLE
