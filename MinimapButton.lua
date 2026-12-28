@@ -41,7 +41,7 @@ local function CreateButton()
         if mouseButton == "RightButton" then
             if Oak.EnsureUI() then
                 Oak.frame:Show()
-                Oak.ShowOptions(self)
+                Oak.ShowOptions()
             end
         else
             SlashCmdList.OAKLFGFOREVER("")

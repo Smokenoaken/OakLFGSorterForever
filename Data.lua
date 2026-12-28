@@ -7,7 +7,22 @@ Oak.roleAtlases = {
     HEALER = "groupfinder-icon-role-micro-heal",
     DAMAGER = "groupfinder-icon-role-micro-dps",
 }
+Oak.openRoleTextures = {
+    TANK = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedTank.tga",
+    HEALER = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedHealer.tga",
+    DAMAGER = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedDamager.tga",
+}
 Oak.classArmor = { WARRIOR="Plate", PALADIN="Plate", HUNTER="Mail", SHAMAN="Mail", ROGUE="Leather", DRUID="Leather", PRIEST="Cloth", MAGE="Cloth", WARLOCK="Cloth" }
+
+local function GetPlayerArmor(player)
+    if not player then return end
+    local class, level = player.classFilename, player.level
+    if type(level) == "number" and level > 0 and level < 40 then
+        if class == "HUNTER" or class == "SHAMAN" then return "Leather" end
+        if class == "WARRIOR" or class == "PALADIN" then return "Mail" end
+    end
+    return Oak.classArmor[class]
+end
 
 function Oak.ReadResult(id)
     local info = C_LFGList.GetSearchResultInfo(id)
@@ -16,10 +31,13 @@ function Oak.ReadResult(id)
     local solo = info.numMembers <= 1
     local player = solo and C_LFGList.GetSearchResultPlayerInfo(id, 1) or leader
     local counts = C_LFGList.GetSearchResultMemberCounts(id) or {}
-    local activities = {}
+    local activities, maxPlayers = {}, nil
     for _, activityID in ipairs(info.activityIDs or {}) do
         local activity = C_LFGList.GetActivityInfoTable(activityID)
-        if activity then activities[#activities + 1] = LFGUtil_GetActivityInfoName(activity) end
+        if activity then
+            activities[#activities + 1] = LFGUtil_GetActivityInfoName(activity)
+            maxPlayers = maxPlayers or activity.maxNumPlayers
+        end
     end
     local roles = {}
     for _, role in ipairs(Oak.roles) do
@@ -33,16 +51,36 @@ function Oak.ReadResult(id)
     local result = {
         id = id, name = info.leaderName or RETRIEVING_DATA,
         class = player and player.classFilename,
-        armor = player and Oak.classArmor[player.classFilename],
+        armor = GetPlayerArmor(player),
         level = solo and player and player.level or 0,
         zone = player and player.areaName or "",
-        size = info.numMembers, kind = solo and "Player" or "Group",
+        size = info.numMembers, maxPlayers = maxPlayers, kind = solo and "Player" or "Group",
         activity = table.concat(activities, ", "), note = info.comment or "",
         style = style or "", age = info.age or 0, roles = roles, memberCounts = counts,
         hasSelf = info.hasSelf, friendly = info.newPlayerFriendly,
     }
     result.searchText = string.lower(table.concat({ result.name, result.activity, result.note, result.style, result.zone }, " "))
     return result
+end
+
+-- Whether a group reports an unfilled spot for the role. Missing data is not an opening.
+function Oak.NeedsRole(result, role)
+    return result.kind == "Group" and result.memberCounts ~= nil
+        and (result.memberCounts[role .. "_REMAINING"] or 0) > 0
+end
+
+-- One entry per party spot, filled first within each role. Returns nil when the
+-- listing is larger than a party, where role totals are shown instead.
+function Oak.GetRoleSlots(result)
+    local slots = {}
+    for _, role in ipairs(Oak.roles) do
+        local filled = result.roles[role] or 0
+        local open = result.kind == "Group" and result.memberCounts and result.memberCounts[role .. "_REMAINING"] or 0
+        open = math.max(0, open)
+        if #slots + filled + open > 5 then return end
+        for index = 1, filled + open do slots[#slots + 1] = { role = role, filled = index <= filled } end
+    end
+    return slots
 end
 
 function Oak.Matches(result, filters)
@@ -59,14 +97,20 @@ function Oak.Matches(result, filters)
                 end
                 if not matchesRole then return false end
             end
-        elseif filters.roles then
-            for role in pairs(filters.roles) do
-                if result.roles[role] ~= nil then
-                    if result.roles[role] == 0 then return false end
-                elseif result.kind ~= "Group" or not result.memberCounts
-                    or (result.memberCounts[role] or 0) <= 0 then
-                    return false
+        else
+            -- "I can play": any selected role with an opening. "Group already has": every selected role.
+            if filters.openRoles and next(filters.openRoles) then
+                local hasOpening = false
+                for role in pairs(filters.openRoles) do
+                    if Oak.NeedsRole(result, role) then
+                        hasOpening = true
+                        break
+                    end
                 end
+                if not hasOpening then return false end
+            end
+            for role in pairs(filters.roles or {}) do
+                if result.kind ~= "Group" or (result.roles[role] or 0) == 0 then return false end
             end
         end
         if filters.classes and next(filters.classes) and not filters.classes[result.class] then return false end
@@ -104,8 +148,9 @@ function Oak.GetInviteAction(id)
     return action
 end
 
-function Oak.Whisper()
-    local info = Oak.GetActionInfo(Oak.selected)
+-- Returns true when a message was sent rather than drafted.
+function Oak.Whisper(id)
+    local info = Oak.GetActionInfo(id)
     if info then
         if Oak.db and Oak.db.customWhisper ~= "" then
             if C_ChatInfo and C_ChatInfo.SendChatMessage then
@@ -116,14 +161,19 @@ function Oak.Whisper()
                 ChatFrame_OpenChat("/w " .. info.leaderName .. " " .. Oak.db.customWhisper)
             else
                 ChatFrameUtil.SendTell(info.leaderName, Oak.db.customWhisper)
+                return
             end
+            return not not (C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage)
         else
             ChatFrameUtil.SendTell(info.leaderName)
         end
     end
 end
 
-function Oak.Invite()
-    local action = Oak.GetInviteAction(Oak.selected)
-    if action then action() end
+function Oak.Invite(id)
+    local action = Oak.GetInviteAction(id)
+    if action then
+        action()
+        return true
+    end
 end

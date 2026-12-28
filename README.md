@@ -9,8 +9,11 @@ leader or invite a solo player using Forever's native group finder flow.
 ## Features
 
 - One sortable list with All, Groups, and Players filters.
-- Role, activity, text, and new-player-friendly filtering.
+- Modern and classic looks, switchable in Options, with a choice of accent colors.
+- Open party spots drawn on every group, and Whisper or Invite on every row.
+- Role, activity, zone, class, armor, text, and new-player-friendly filtering.
 - Class-colored member names, levels, classes, and roles in tooltips.
+- A short tutorial for finding groups and finding players. Turn it off or replay it in Options.
 - A pinned row for your own listing.
 - Native whisper and invitation actions, plus access to Blizzard's listing editor.
 - Draggable minimap button, keybinding, saved window position, and scale options.
@@ -32,27 +35,27 @@ one is missing.
 - Choose a category and one or more activities, then browse the results.
 - All / Groups / Players filters share one list. Your listing stays pinned first.
 - Click column headings to sort; click again to reverse. Scroll for more rows.
-- In Players, the role dropdown offers Any role / Tank / Healer / DPS and matches
-  each player's advertised roles. Group role conditions do not apply in Players.
-  Player and group role selections are kept separately when switching views.
-- In All or Groups, the role dropdown offers Has Tank / Has Healer / Has DPS for
-  roles already present. Need Tank / Need Healer / Need DPS switches
-  to Groups and matches Blizzard's reported remaining slots for that role.
-  Missing vacancy data does not count as an opening. Your own listing stays pinned.
-  Select multiple checkboxes to require every condition, such as Has Tank plus
-  Need Healer. Any role clears all role selections; Clear filters resets all filters.
-- The text box filters loaded names, activities, notes, and playstyles.
-- Select a listing and click Whisper to open an unsent chat draft.
+- In All or Groups, **I can play** shows groups with an opening for any role you
+  pick, using Blizzard's reported remaining slots. Missing vacancy data does not
+  count as an opening. In Players, the same buttons become **I need a** and match
+  advertised roles. The two selections are kept separately.
+- **Filters** holds zone, class, armor, new-player-friendly, and Group already has,
+  which requires every role you pick. Active filters appear as tags; click one to
+  remove it. Your own listing stays pinned.
+- Outlined role icons are spots a group still needs. Listings larger than a party
+  show role totals instead.
+- Whisper opens an unsent chat draft, or sends your saved whisper message right
+  away if you set one in Options. Double-clicking a row whispers or invites.
 - Invite is available for eligible solo listings, subject to native permissions,
   group capacity, and combat. It does not use Retail applications.
-- List yourself / Edit listing opens Blizzard's listing editor. Blizzard opens
+- List yourself / Edit my listing opens Blizzard's listing editor. Blizzard opens
   its normal browser. Use `/sorter` to return.
-- Options includes scale, beginner-friendly listings, Blizzard's level filter,
-  and an optional auto-open setting. Auto-open defaults off.
+- Options includes the look, accent color, window size, whisper message, Blizzard's
+  level filter, and an optional auto-open setting. Auto-open defaults off.
 
-The default window is 660 x 484 with nine pooled rows, Oak's font and portrait,
-gray panels, class-colored names, and blue activity text. Drag the title bar to
+The default window is 800 x 594 with nine pooled rows. Drag the title bar to
 move it. Escape closes it when the search box does not have keyboard focus.
+Both looks share one layout: Skin.lua holds the colors and widgets, UI.lua the window.
 
 ## Installation
 
@@ -80,8 +83,8 @@ both API tokens and an existing release tag; it does not run automatically.
 ## Validation
 
 - Lua 5.1 syntax checked for the addon files.
-- 89 data/action/lifecycle checks passed with mocked WoW APIs.
-- 58 UI startup/menu/scroll/state checks passed with mocked frames.
+- Data, action, and lifecycle checks run with mocked WoW APIs (tests/model.lua).
+- UI startup, drawer, scroll, and state checks run with mocked frames (tests/ui.lua).
 - The browser has been shown in-game on Forever. Automated checks use mocked
   game APIs and do not establish server invitation behavior or taint safety.
 

@@ -42,7 +42,7 @@ end
 load("Data")
 load("Core")
 loader:callback("ADDON_LOADED", "OakLFGSorterForever")
-check(Oak.db.autoOpen == false and next(loader.events) == nil, "default off unregisters loader")
+check(Oak.db.look == "modern" and Oak.db.tutorial == true and Oak.db.autoOpen == false and next(loader.events) == nil, "default off unregisters loader")
 check(Oak.frame == nil, "no UI built at login")
 check(SlashCmdList.OAKLFGFOREVER ~= nil, "slash command available")
 info[1] = { leaderName = "Solo", numMembers = 1, activityIDs = {7}, comment = "A 100% relaxed run", generalPlaystyle = 1, age = 35, hasSelf = false }
@@ -81,15 +81,18 @@ check(Oak.Matches(solo, filters), "search case-insensitive")
 filters.text, filters.kind = "", "Group"
 check(not Oak.Matches(solo, filters) and Oak.Matches(group, filters), "mixed listing type filter")
 filters.kind, filters.roles = "All", { HEALER = true }
-check(Oak.Matches(solo, filters) and not Oak.Matches(group, filters), "role filter distinguishes multi-role solo from group")
+check(not Oak.Matches(solo, filters) and not Oak.Matches(group, filters), "existing role filter requires a group with that role")
+filters.roles = {}
 counts[2].TANK_REMAINING, counts[2].HEALER_REMAINING, counts[2].DAMAGER_REMAINING = 0, 1, 1
 for _, role in ipairs({"TANK", "HEALER", "DAMAGER"}) do
-    filters.roles = { [role .. "_REMAINING"] = true }
-    check(Oak.Matches(group, filters) == (role ~= "TANK"), "remaining slots for " .. role)
-    check(not Oak.Matches(solo, filters), "need role excludes solo " .. role)
-    check(Oak.Matches(self, filters), "need role preserves own listing " .. role)
+    filters.openRoles = { [role] = true }
+    check(Oak.Matches(group, filters) == (role ~= "TANK"), "open spot for " .. role)
+    check(not Oak.Matches(solo, filters), "open role excludes solo " .. role)
+    check(Oak.Matches(self, filters), "open role preserves own listing " .. role)
 end
-filters.roles = { HEALER_REMAINING = true }
+filters.openRoles = { TANK = true, DAMAGER = true }
+check(Oak.Matches(group, filters), "any selected role with an opening matches")
+filters.openRoles = { HEALER = true }
 counts[2].HEALER_REMAINING = 0
 check(not Oak.Matches(Oak.ReadResult(2), filters), "filled vacancy excluded even when existing healer count is zero")
 counts[2].HEALER_REMAINING = nil
@@ -97,19 +100,26 @@ check(not Oak.Matches(Oak.ReadResult(2), filters), "missing vacancy excluded")
 local savedCounts = counts[2]
 counts[2] = nil
 check(not Oak.Matches(Oak.ReadResult(2), filters), "missing member data excluded")
+check(#Oak.GetRoleSlots(Oak.ReadResult(2)) == 0, "missing member data draws no role spots")
 counts[2] = savedCounts
 counts[2].HEALER_REMAINING = 1
-filters.roles = { TANK = true, HEALER_REMAINING = true }
-check(Oak.Matches(group, filters), "has tank and needs healer match together")
-filters.roles.DAMAGER_REMAINING = true
-check(Oak.Matches(group, filters), "three role conditions can match together")
+filters.roles = { TANK = true }
+check(Oak.Matches(group, filters), "has tank and open healer match together")
 filters.roles.HEALER = true
-check(not Oak.Matches(group, filters), "every selected condition must match")
+check(not Oak.Matches(group, filters), "every existing role must be present")
+local slots = Oak.GetRoleSlots(group)
+check(#slots == 5 and slots[1].role == "TANK" and slots[1].filled and slots[2].role == "HEALER" and not slots[2].filled
+    and slots[4].filled and not slots[5].filled, "party spots list filled and open roles")
+slots = Oak.GetRoleSlots(solo)
+check(#slots == 2 and slots[1].filled and slots[2].filled, "solo spots show offered roles only")
+check(Oak.GetRoleSlots({ kind = "Group", roles = { TANK = 2, HEALER = 3, DAMAGER = 14 },
+    memberCounts = { TANK_REMAINING = -1, HEALER_REMAINING = -2, DAMAGER_REMAINING = -11 } }) == nil, "negative openings never hide raid members")
+check(Oak.GetRoleSlots({ kind = "Group", roles = { TANK = 2, HEALER = 3, DAMAGER = 8 } }) == nil, "raids fall back to role totals")
 local opposite = Oak.ReadResult(2)
-opposite.roles.TANK, opposite.roles.HEALER = 0, 1
+opposite.roles = { TANK = 0, HEALER = 1, DAMAGER = 2 }
 opposite.memberCounts = { TANK_REMAINING = 1, HEALER_REMAINING = 0 }
-filters.roles = { HEALER = true, TANK_REMAINING = true }
-check(Oak.Matches(opposite, filters) and not Oak.Matches(group, filters), "has healer and needs tank")
+filters.roles, filters.openRoles = { HEALER = true }, { TANK = true }
+check(Oak.Matches(opposite, filters) and not Oak.Matches(group, filters), "has healer and open tank")
 check(Oak.Matches(self, filters), "own listing preserved with combined filters")
 filters.kind, filters.playerRoles = "Player", { TANK = true }
 check(Oak.Matches(solo, filters), "player tank ignores group need and has filters")
@@ -134,7 +144,7 @@ check(Oak.Matches(solo, filters) and Oak.Matches(dps, filters), "any player role
 filters.kind = "Group"
 check(Oak.Matches(opposite, filters) and not Oak.Matches(group, filters), "returning to groups restores combined conditions")
 filters.kind = "All"
-filters.roles = { HEALER = true }
+filters.roles, filters.openRoles = {}, {}
 filters.text, filters.friendly = "nonmatching", true
 check(Oak.Matches(self, filters), "own listing always visible")
 check(not Oak.Matches(solo, filters), "friendly filter excludes other listings")
@@ -154,17 +164,20 @@ check(Oak.GetInviteAction(1) == nil, "party full")
 partyMembers, raid, members = 0, true, 40
 check(Oak.GetInviteAction(1) == nil, "raid full")
 raid, members = false, 0
-Oak.selected = 1
-Oak.Invite()
+check(Oak.Invite(1), "invite reports success")
 check(invited == "Solo", "explicit invite resolves selected result")
-Oak.selected = 2
-Oak.Whisper()
+check(not Oak.Whisper(2), "blank message only drafts")
 check(whispered == "Group", "group leader whisper draft")
 info[2].isDelisted = true
 whispered = nil
-Oak.Whisper()
+Oak.Whisper(2)
 check(whispered == nil, "revalidate target at click")
 info[2].isDelisted = false
+local sent
+C_ChatInfo = { SendChatMessage = function(text, _, _, name) sent = text .. ">" .. name end }
+Oak.db.customWhisper = "LFG"
+check(Oak.Whisper(2) and sent == "LFG>Group", "saved message is sent and reported")
+Oak.db.customWhisper, C_ChatInfo = "", nil
 Oak.Render = function() end
 Oak.results, Oak.visible = {}, {}
 Oak.filters = { kind = "All", roles = {}, text = "", friendly = false }
@@ -173,24 +186,24 @@ ids = {1,2,3,4}
 Oak.RefreshResults()
 check(#Oak.results == 3 and #Oak.visible == 3, "mixed native result refresh")
 check(Oak.groupCount == 1 and Oak.playerCount == 1, "counts exclude own listing")
-Oak.filters.roles = { HEALER_REMAINING = true }
+check(Oak.loadedGroups == 1 and Oak.loadedPlayers == 1, "loaded totals exclude own listing")
+Oak.filters.openRoles = { HEALER = true }
 Oak.Refilter()
 check(Oak.groupCount == 1 and Oak.playerCount == 0, "need healer filters refreshed listings")
+check(Oak.loadedPlayers == 1, "loaded totals ignore filters")
 counts[2].HEALER_REMAINING = 0
-Oak.selected = 2
 Oak.OnEvent(nil, "LFG_LIST_SEARCH_RESULT_UPDATED", 2)
-check(Oak.groupCount == 0 and Oak.selected == nil, "filled role update removes group and selection")
+check(Oak.groupCount == 0, "filled role update removes group")
 counts[2].HEALER_REMAINING = 1
 Oak.OnEvent(nil, "LFG_LIST_SEARCH_RESULT_UPDATED", 2)
 check(Oak.groupCount == 1, "reopened vacancy returns group")
-Oak.filters.roles = {}
+Oak.filters.openRoles = {}
 Oak.filters.kind = "Player"
 Oak.Refilter()
-check(#Oak.visible == 2 and Oak.selected == nil, "filter clears hidden selection")
-Oak.selected = 1
+check(#Oak.visible == 2, "player filter keeps own listing")
 info[1].isDelisted = true
 Oak.OnEvent(nil, "LFG_LIST_SEARCH_RESULT_UPDATED", 1)
-check(Oak.selected == nil and #Oak.results == 2, "delist event clears selected result")
+check(#Oak.results == 2, "delist event removes result")
 local registered, focusCleared = {}, false
 Oak.frame = {
     RegisterEvent = function(_, name) registered[name] = true end,
@@ -198,6 +211,7 @@ Oak.frame = {
     search = { ClearFocus = function() focusCleared = true end },
 }
 GameTooltip = { Hide = function() end }
+Oak.db.tutorial = false
 Oak.OnShow()
 check(registered.LFG_LIST_SEARCH_RESULT_UPDATED and registered.PLAYER_REGEN_ENABLED, "events active while shown")
 Oak.OnHide()
@@ -246,11 +260,11 @@ local function completeSearch()
     Oak.OnEvent(nil, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
     timerCallback()
 end
-Oak.selected = 2
+Oak.notice = "old"
 Oak.Search()
 check(searchCalls == 3 and Oak.retryPending and not LFGBrowseFrame.searching,
     "idle refresh submits directly without writing native searching flag")
-check(Oak.selected == nil and Oak.searchFailed == false, "new search clears selection and prior failure")
+check(Oak.notice == nil and Oak.searchFailed == false, "new search clears notice and prior failure")
 completeSearch()
 Oak.SelectCategory(3)
 check(lastCategory == 3 and #lastActivities == 2 and #Oak.GetActivities() == 0,

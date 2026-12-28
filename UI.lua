@@ -1,126 +1,64 @@
 local _, Oak = ...
-local FONT = "Interface\\AddOns\\OakLFGSorterForever\\Media\\OakFont.ttf"
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local CLASSIC_BACKDROP = {
-    bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-}
-local ROWS, ROW_HEIGHT = 9, 30
+local Text, Icon, RoleIcon, Button, Check = Oak.Text, Oak.Icon, Oak.RoleIcon, Oak.Button, Oak.Check
+local LOGO = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Logo.tga"
+local WIDTH, HEIGHT, MARGIN = 800, 594, 14
+local ROWS, ROW_HEIGHT, LIST_TOP, HEADER_HEIGHT = 9, 40, 144, 26
+local DRAWER_WIDTH = 304
+local MAX_CHIPS = 4
 local columns = {
-    { key = "kind", label = "Type", x = 0, width = 48 },
-    { key = "name", label = "Name / Leader", x = 48, width = 118 },
-    { key = "level", label = "Lvl", x = 166, width = 34 },
-    { key = "activity", label = "Activity", x = 200, width = 116 },
-    { key = "size", label = "Roles / Size", x = 316, width = 85 },
-    { key = "age", label = "Age", x = 401, width = 36 },
-    { key = "zone", label = "Zone", x = 437, width = 88 },
-    { key = "note", label = "Note / Style", x = 525, width = 97 },
+    { key = "name", label = "Name", x = 0, width = 146 },
+    { key = "level", label = "Level", x = 146, width = 54, center = true },
+    { key = "activity", label = "Activity and note", x = 200, width = 198 },
+    { key = "size", label = "Roles", x = 398, width = 106, center = true },
+    { key = "zone", label = "Zone", x = 504, width = 118 },
+    { key = "age", label = "Age", x = 622, width = 46, center = true },
 }
+local ACTION_X, ACTION_WIDTH = 670, 87
+local roleNames = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
+local classes = { "WARRIOR", "PALADIN", "HUNTER", "SHAMAN", "ROGUE", "DRUID", "PRIEST", "MAGE", "WARLOCK" }
+local armors = { "Cloth", "Leather", "Mail", "Plate" }
 
-local roleLabels = {
-    ALL = "Any role", TANK = "Has Tank", HEALER = "Has Healer", DAMAGER = "Has DPS",
-    TANK_REMAINING = "Need Tank", HEALER_REMAINING = "Need Healer", DAMAGER_REMAINING = "Need DPS",
-}
+local function ClassName(class)
+    return class and (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class) or ""
+end
 
-local playerRoleLabels = { ALL = "Any role", TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
+local function Toggle(set, key)
+    set[key] = not set[key] or nil
+    Oak.Refilter()
+end
 
-local roleOrder = { "TANK", "HEALER", "DAMAGER", "TANK_REMAINING", "HEALER_REMAINING", "DAMAGER_REMAINING" }
+local function RoleFilter()
+    return Oak.filters.kind == "Player" and Oak.filters.playerRoles or Oak.filters.openRoles
+end
 
-function Oak.ShowRoleMenu(owner)
-    MenuUtil.CreateContextMenu(owner, function(_, menu)
-        if Oak.filters.kind == "Player" then
-            menu:CreateRadio("Any role", function() return not next(Oak.filters.playerRoles) end, function()
-                wipe(Oak.filters.playerRoles)
-                Oak.Refilter()
-            end)
-            for _, role in ipairs(Oak.roles) do
-                menu:CreateCheckbox(playerRoleLabels[role], function() return Oak.filters.playerRoles[role] end, function()
-                    Oak.filters.playerRoles[role] = not Oak.filters.playerRoles[role] or nil
-                    Oak.Refilter()
-                end)
-            end
-            return
+function Oak.ClearFilters()
+    local filters = Oak.filters
+    filters.kind, filters.friendly, filters.zone, filters.myZone = "All", false, nil, nil
+    for _, set in ipairs({ filters.roles, filters.openRoles, filters.playerRoles, filters.classes, filters.armor }) do wipe(set) end
+    Oak.frame.search:SetText("")
+    Oak.Refilter()
+end
+
+-- Filters chosen in the panel, shown as removable tags above the list.
+function Oak.GetFilterTags()
+    local filters, tags = Oak.filters, {}
+    local function Add(label, remove) tags[#tags + 1] = { label = label, remove = remove } end
+    if filters.kind ~= "Player" then
+        for _, role in ipairs(Oak.roles) do
+            if filters.roles[role] then Add("Has " .. roleNames[role], function() filters.roles[role] = nil end) end
         end
-        menu:CreateRadio("Any role", function() return not next(Oak.filters.roles) end, function()
-            wipe(Oak.filters.roles)
-            Oak.Refilter()
-        end)
-        for _, role in ipairs(roleOrder) do
-            menu:CreateCheckbox(roleLabels[role], function() return Oak.filters.roles[role] end, function()
-                Oak.filters.roles[role] = not Oak.filters.roles[role] or nil
-                if Oak.filters.roles[role] and role:find("_REMAINING", 1, true) then Oak.filters.kind = "Group" end
-                Oak.Refilter()
-            end)
-        end
-    end)
-end
-
-local function Text(parent, size)
-    local fs = parent:CreateFontString(nil, "OVERLAY")
-    fs:SetFont(FONT, size or 11, "")
-    fs:SetJustifyH("LEFT")
-    fs:SetWordWrap(false)
-    return fs
-end
-
-local function Fill(parent, r, g, b, a)
-    local texture = parent:CreateTexture(nil, "BACKGROUND")
-    texture:SetAllPoints()
-    texture:SetColorTexture(r, g, b, a)
-    return texture
-end
-
-local function Button(parent, label, width, x, y, callback)
-    local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    button:SetSize(width, 23)
-    button:SetPoint("TOPLEFT", x, y)
-    button:SetBackdrop(CLASSIC_BACKDROP)
-    button:SetBackdropColor(0.10, 0.07, 0.035, 1)
-    button:SetBackdropBorderColor(0.60, 0.45, 0.22, 1)
-    button.label = Text(button)
-    button.label:SetPoint("LEFT", 5, 0)
-    button.label:SetPoint("RIGHT", -5, 0)
-    button.label:SetJustifyH("CENTER")
-    button.label:SetText(label)
-    button.label:SetTextColor(1, 0.82, 0.20)
-    button:SetHighlightTexture(WHITE)
-    button:GetHighlightTexture():SetVertexColor(1, 0.78, 0.30, 0.10)
-    button:GetHighlightTexture():ClearAllPoints()
-    button:GetHighlightTexture():SetPoint("TOPLEFT", 4, -4)
-    button:GetHighlightTexture():SetPoint("BOTTOMRIGHT", -4, 4)
-    button:SetScript("OnClick", callback)
-    button:SetScript("OnEnable", function(self)
-        self.label:SetTextColor(1, 0.82, 0.20)
-        if self.arrow then self.arrow:SetAlpha(1) end
-    end)
-    button:SetScript("OnDisable", function(self)
-        self.label:SetTextColor(0.46, 0.42, 0.34)
-        if self.arrow then self.arrow:SetAlpha(0.35) end
-    end)
-    return button
-end
-
-local function Dropdown(button)
-    button.label:SetPoint("LEFT", 10, 0)
-    button.label:SetPoint("RIGHT", -24, 0)
-    button.label:SetJustifyH("LEFT")
-    button.arrow = button:CreateTexture(nil, "ARTWORK")
-    button.arrow:SetSize(16, 16)
-    button.arrow:SetPoint("RIGHT", -6, 0)
-    button.arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-    button.arrow:SetVertexColor(1, 0.82, 0.20)
-end
-
-local function PanelBackdrop(panel)
-    panel:SetBackdrop(CLASSIC_BACKDROP)
-    panel:SetBackdropColor(0.075, 0.045, 0.018, 0.98)
-    panel:SetBackdropBorderColor(0.65, 0.48, 0.22, 1)
-end
-
-local function Selected(button, active)
-    button:SetBackdropColor(active and 0.27 or 0.10, active and 0.17 or 0.07, active and 0.055 or 0.035, 1)
-    button:SetBackdropBorderColor(active and 1 or 0.60, active and 0.78 or 0.45, active and 0.30 or 0.22, 1)
+    end
+    if filters.myZone or filters.zone then
+        Add(filters.myZone and "My zone" or filters.zone, function() filters.zone, filters.myZone = nil, nil end)
+    end
+    for _, class in ipairs(classes) do
+        if filters.classes[class] then Add(ClassName(class), function() filters.classes[class] = nil end) end
+    end
+    for _, armor in ipairs(armors) do
+        if filters.armor[armor] then Add(armor, function() filters.armor[armor] = nil end) end
+    end
+    if filters.friendly then Add("New players welcome", function() filters.friendly = false end) end
+    return tags
 end
 
 function Oak.ShowCategoryMenu(owner)
@@ -203,67 +141,33 @@ function Oak.ShowZoneMenu(owner)
     end)
 end
 
-function Oak.ShowOptions(owner)
-    MenuUtil.CreateContextMenu(owner, function(_, menu)
-        menu:CreateTitle("Oak LFG Sorter - Forever")
-        menu:CreateCheckbox("Open with Blizzard's browser", function() return Oak.db.autoOpen end, function()
-            Oak.db.autoOpen = not Oak.db.autoOpen
-            Oak.InstallAutoOpen()
-        end)
-        menu:CreateButton("Custom whisper message", Oak.ShowWhisperSettings)
-        menu:CreateCheckbox("New-player-friendly listings only", function() return Oak.filters.friendly end, function()
-            Oak.filters.friendly = not Oak.filters.friendly
-            Oak.Refilter()
-        end)
-        menu:CreateCheckbox("Include activities outside suggested level", function()
-            return GetCVarBool("disableSuggestedLevelActivityFilter")
-        end, function()
-            if Oak.IsSearching() then return end
-            SetCVar("disableSuggestedLevelActivityFilter", not GetCVarBool("disableSuggestedLevelActivityFilter"))
-            Oak.Render()
-        end)
-        local scale = menu:CreateButton("Window scale")
-        for _, value in ipairs({ 0.8, 0.9, 1, 1.1, 1.2 }) do
-            scale:CreateRadio(string.format("%d%%", value * 100), function() return Oak.db.scale == value end, function()
-                Oak.db.scale = value
-                Oak.frame:SetScale(value)
-            end)
-        end
-        menu:CreateButton("Reset position", Oak.ResetPosition)
-        menu:CreateButton("Supporters", Oak.ShowSupporters)
-    end)
-end
-
-function Oak.ShowWhisperSettings()
-    if Oak.whisperSettings then Oak.whisperSettings:Show(); Oak.whisperSettings.edit:SetFocus(); return end
-    local panel = CreateFrame("Frame", "OakLFGSorterForeverWhisperSettings", UIParent, "BackdropTemplate")
-    Oak.whisperSettings = panel
-    panel:SetSize(420, 150); panel:SetPoint("CENTER"); panel:SetFrameStrata("TOOLTIP")
-    PanelBackdrop(panel)
-    local title = Text(panel, 13); title:SetPoint("TOP", 0, -14); title:SetText("Custom whisper message")
-    local help = Text(panel, 10); help:SetPoint("TOPLEFT", 16, -40); help:SetWidth(388); help:SetWordWrap(true); help:SetText("Used for group whispers and double-clicks. Leave blank to open a normal whisper.")
-    panel.edit = CreateFrame("EditBox", nil, panel, "InputBoxTemplate"); panel.edit:SetSize(388, 24); panel.edit:SetPoint("TOPLEFT", 16, -75); panel.edit:SetAutoFocus(false); panel.edit:SetMaxLetters(180); panel.edit:SetText(Oak.db.customWhisper or "")
-    panel.edit:SetScript("OnEscapePressed", function() panel:Hide() end)
-    Button(panel, "Save", 90, 112, -112, function() Oak.db.customWhisper = panel.edit:GetText(); panel:Hide() end)
-    Button(panel, "Cancel", 90, 218, -112, function() panel:Hide() end)
-    panel:Show(); panel.edit:SetFocus()
-end
-
 function Oak.ShowSupporters()
     if Oak.supporters then Oak.supporters:Show(); return end
     local panel = CreateFrame("Frame", "OakLFGSorterForeverSupporters", UIParent, "BackdropTemplate")
     Oak.supporters = panel
-    panel:SetSize(380, 390); panel:SetPoint("CENTER"); panel:SetFrameStrata("TOOLTIP")
-    PanelBackdrop(panel)
-    local title = Text(panel, 14); title:SetPoint("TOP", 0, -14); title:SetText("Oak LFG Sorter supporters")
-    local body = Text(panel, 11); body:SetPoint("TOPLEFT", 18, -44); body:SetPoint("TOPRIGHT", -18, -44); body:SetJustifyH("LEFT"); body:SetWordWrap(true)
-    body:SetText("Thank you to everyone who supports Oak addons and helps test the Forever client.\n\nCurrent supporters:\n" .. table.concat(Oak.Patreons or {}, ", ") .. "\n\nSupport Oak with the links below.")
+    panel:SetSize(420, 420)
+    panel:SetPoint("CENTER")
+    panel:SetFrameStrata("TOOLTIP")
+    panel:EnableMouse(true)
+    Oak.Box(panel, "panel")
+    local title = Text(panel, 16, "text", "CENTER")
+    title:SetPoint("TOP", 0, -14)
+    title:SetText("Oak LFG Sorter supporters")
+    local body = Text(panel, 12, "body")
+    body:SetPoint("TOPLEFT", 18, -44)
+    body:SetPoint("TOPRIGHT", -18, -44)
+    body:SetWordWrap(true)
+    body:SetText("Thank you to everyone who supports Oak addons and helps test the Forever client.\n\nCurrent supporters:\n"
+        .. table.concat(Oak.Patreons or {}, ", ") .. "\n\nSupport Oak with the links below.")
     for index, social in ipairs(Oak.Socials or {}) do
-        local button = Button(panel, social.name, 92, 12 + ((index - 1) % 4) * 92, -320 - math.floor((index - 1) / 4) * 25, function()
+        local button = Button(panel, social.name, 74, function()
             StaticPopup_Show("OAK_LFG_FOREVER_URL", "", "", social.url)
         end)
+        button:SetPoint("BOTTOMLEFT", 15 + (index - 1) * 79, 48)
     end
-    Button(panel, "Close", 100, 140, -350, function() panel:Hide() end); panel:Show()
+    local close = Button(panel, "Close", 100, function() panel:Hide() end)
+    close:SetPoint("BOTTOM", 0, 12)
+    panel:Show()
 end
 
 StaticPopupDialogs["OAK_LFG_FOREVER_URL"] = {
@@ -272,44 +176,6 @@ StaticPopupDialogs["OAK_LFG_FOREVER_URL"] = {
     OnShow = function(self, data) local edit = self.editBox or _G[self:GetName() .. "EditBox"]; if edit then edit:SetText(data or ""); edit:HighlightText(); edit:SetFocus() end end,
     EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
 }
-
-function Oak.ShowClassArmor()
-    if Oak.classArmorPanel then Oak.classArmorPanel:SetShown(not Oak.classArmorPanel:IsShown()); return end
-    local panel = CreateFrame("Frame", nil, Oak.frame, "BackdropTemplate"); Oak.classArmorPanel = panel
-    panel:SetSize(220, 392); panel:SetPoint("TOPLEFT", Oak.frame, "TOPRIGHT", 6, -72); panel:SetFrameStrata("DIALOG")
-    panel:SetClampedToScreen(true)
-    panel:EnableMouse(true)
-    PanelBackdrop(panel)
-    panel.classChecks, panel.armorChecks = {}, {}
-    local title = Text(panel, 12); title:SetPoint("TOP",0,-12); title:SetText("Class / Armor"); title:SetTextColor(1,0.82,0.20)
-    local y = -38
-    for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "SHAMAN", "ROGUE", "DRUID", "PRIEST", "MAGE", "WARLOCK" }) do
-        local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate"); cb:SetPoint("TOPLEFT", 12, y); cb:SetSize(22,22); cb:SetChecked(Oak.filters.classes[class]); cb:SetScript("OnClick", function(self) Oak.filters.classes[class]=self:GetChecked() or nil; Oak.Refilter() end)
-        panel.classChecks[class] = cb
-        local icon = panel:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(18, 18)
-        icon:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-        icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
-        local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
-        if coords then icon:SetTexCoord(unpack(coords)) else icon:Hide() end
-        local text = Text(panel, 11)
-        text:SetPoint("LEFT", icon, "RIGHT", 6, 0)
-        text:SetText((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class)
-        local color = RAID_CLASS_COLORS[class]
-        text:SetTextColor(color and color.r or 1, color and color.g or 1, color and color.b or 1)
-        y = y - 22
-    end
-    local divider = panel:CreateTexture(nil, "ARTWORK"); divider:SetColorTexture(0.62,0.42,0.16,0.7); divider:SetSize(178,1); divider:SetPoint("TOP",0,y-1)
-    local armorTitle = Text(panel, 11); armorTitle:SetPoint("TOPLEFT", 14, y-10); armorTitle:SetText("Armor"); armorTitle:SetTextColor(1,0.82,0.20); y=y-34
-    for _, armor in ipairs({ "Cloth", "Leather", "Mail", "Plate" }) do
-        local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate"); cb:SetPoint("TOPLEFT", 12, y); cb:SetSize(22,22); cb:SetChecked(Oak.filters.armor[armor]); cb:SetScript("OnClick", function(self) Oak.filters.armor[armor]=self:GetChecked() or nil; Oak.Refilter() end)
-        panel.armorChecks[armor] = cb
-        local text = Text(panel, 10); text:SetPoint("LEFT", cb, "RIGHT", 3, 0); text:SetText(armor); text:SetTextColor(0.95,0.95,0.95); y=y-22
-    end
-    Button(panel, "Clear", 80, 70, -360, function() wipe(Oak.filters.classes); wipe(Oak.filters.armor); panel:Hide(); Oak.Refilter() end)
-    panel:SetScript("OnShow", function() Oak.Render() end)
-    panel:Show()
-end
 
 local function Tooltip(row)
     local result = row.result
@@ -322,19 +188,24 @@ local function Tooltip(row)
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
     if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
+    local needed = {}
+    for _, role in ipairs(Oak.roles) do
+        if Oak.NeedsRole(result, role) then needed[#needed + 1] = roleNames[role] end
+    end
+    if #needed > 0 then GameTooltip:AddLine("Still needs: " .. table.concat(needed, ", "), 1, 0.82, 0.2) end
     for index = 1, result.size do
         local member = C_LFGList.GetSearchResultPlayerInfo(result.id, index)
         if member then
-            local roleNames = {}
+            local memberRoles = {}
             for _, role in ipairs(Oak.roles) do
                 if member.lfgRoles and member.lfgRoles[Oak.roleKeys[role]] then
-                    roleNames[#roleNames + 1] = role == "DAMAGER" and "DPS" or role == "HEALER" and "Healer" or "Tank"
+                    memberRoles[#memberRoles + 1] = roleNames[role]
                 end
             end
             local className = member.className or member.classFilename or "Unknown class"
             local color = member.classFilename and RAID_CLASS_COLORS[member.classFilename]
             GameTooltip:AddDoubleLine(member.name or className,
-                string.format("%s %s  %s", member.level or "?", className, table.concat(roleNames, "/")),
+                string.format("%s %s  %s", member.level or "?", className, table.concat(memberRoles, "/")),
                 color and color.r or 1, color and color.g or 1, color and color.b or 1, 0.7, 0.7, 0.7)
             if member.areaName and member.areaName ~= "" then GameTooltip:AddLine("  " .. member.areaName, 0.7, 0.7, 0.7) end
         end
@@ -342,60 +213,427 @@ local function Tooltip(row)
     GameTooltip:Show()
 end
 
+local function Whisper(result)
+    if Oak.Whisper(result.id) then Oak.notice = "Whisper sent to " .. result.name end
+    Oak.Render()
+end
+
+local function Invite(result)
+    if Oak.Invite(result.id) then Oak.notice = "Inviting " .. result.name end
+    Oak.Render()
+end
+
+-- The list can re-sort under the cursor, so an action only runs when the row
+-- still shows the listing that was there when the mouse button went down.
+local function RowAction(row, label, width, callback, options)
+    local button = Button(row, label, width, function(self)
+        local result, pressed = row.result, self.pressed
+        self.pressed = nil
+        if result and pressed == result.id and not Oak.IsSearching() then callback(result) end
+    end, options)
+    button:SetScript("OnMouseDown", function(self) self.pressed = row.result and row.result.id end)
+    return button
+end
+
 local function MakeRow(parent, index)
     local row = CreateFrame("Button", nil, parent)
-    row:SetSize(622, ROW_HEIGHT)
-    row:SetPoint("TOPLEFT", 14, -147 - (index - 1) * ROW_HEIGHT)
-    row.bg = Fill(row, 0.12, 0.12, 0.12, 1)
-    row:SetHighlightTexture(WHITE)
-    row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+    row:SetSize(760, ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - (index - 1) * ROW_HEIGHT)
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints()
+    row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+    row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.07)
     row.fields = {}
-    for _, col in ipairs(columns) do
-        if col.key ~= "size" then
-            local fs = Text(row)
-            fs:SetPoint("LEFT", col.x + 3, 0)
-            fs:SetWidth(col.width - 6)
-            if col.key ~= "name" and col.key ~= "note" then
-                fs:SetJustifyH("CENTER")
-            end
-            row.fields[col.key] = fs
-        end
+    local function Field(key, col, size, color, y)
+        local text = Text(row, size, color, col.center and "CENTER" or "LEFT")
+        text:SetPoint("LEFT", col.x + (col.center and 2 or 8), y)
+        text:SetWidth(col.width - (col.center and 4 or 12))
+        row.fields[key] = text
     end
-    row.roleIcons, row.roleCounts = {}, {}
-    for roleIndex, role in ipairs(Oak.roles) do
-        local icon = row:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(14, 14)
-        icon:SetPoint("CENTER", row, "LEFT", columns[5].x + columns[5].width / 2 + (roleIndex - 2) * 25, 3)
-        icon:SetAtlas(Oak.roleAtlases[role])
-        row.roleIcons[role] = icon
-        local count = Text(row, 9)
-        count:SetPoint("TOP", icon, "BOTTOM", 0, 1)
-        count:SetJustifyH("CENTER")
-        row.roleCounts[role] = count
+    Field("name", columns[1], 14, nil, 7)
+    Field("detail", columns[1], 11, "dim", -9)
+    Field("level", columns[2], 13, "body", 0)
+    Field("activity", columns[3], 13, "body", 7)
+    Field("note", columns[3], 11, "dim", -9)
+    Field("zone", columns[5], 13, "body", 0)
+    Field("age", columns[6], 13, "dim", 0)
+    row.slots, row.roleCounts = {}, {}
+    for slot = 1, 5 do
+        row.slots[slot] = row:CreateTexture(nil, "ARTWORK")
+        row.slots[slot]:SetSize(17, 17)
     end
-    row:SetScript("OnClick", function(self)
-        if not Oak.IsSearching() and self.result and Oak.GetActionInfo(self.result.id) then
-            Oak.selected = Oak.selected ~= self.result.id and self.result.id or nil
-            Oak.Render()
-        end
-    end)
+    for slot = 1, 3 do row.roleCounts[slot] = Text(row, 11, "body") end
+    local compact = { style = "action", height = 26 }
+    row.edit = RowAction(row, "Edit", ACTION_WIDTH, function() Oak.OpenNative(1) end, { height = 26 })
+    row.whisper = RowAction(row, "Whisper", ACTION_WIDTH, Whisper, { style = "action", height = 26, icon = "Whisper", iconSize = 14 })
+    row.message = RowAction(row, nil, 28, Whisper, { height = 26, icon = "Whisper", iconSize = 14 })
+    row.invite = RowAction(row, "Invite", ACTION_WIDTH - 33, Invite, compact)
+    row.edit:SetPoint("LEFT", ACTION_X, 0)
+    row.whisper:SetPoint("LEFT", ACTION_X, 0)
+    row.message:SetPoint("LEFT", ACTION_X, 0)
+    row.invite:SetPoint("LEFT", ACTION_X + 33, 0)
+    row:SetScript("OnMouseDown", function(self) self.pressed = self.result and self.result.id end)
     row:SetScript("OnDoubleClick", function(self)
         local result = self.result
-        if not result or Oak.IsSearching() then return end
-        Oak.selected = result.id
-        if result.kind == "Group" then Oak.Whisper() else Oak.Invite() end
-        Oak.Render()
+        if not result or result.hasSelf or Oak.IsSearching() then return end
+        if self.pressed ~= result.id then return end
+        if result.kind == "Group" then Whisper(result) else Invite(result) end
     end)
     row:SetScript("OnEnter", Tooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return row
 end
 
+-- Drawers share the right side of the window; opening one closes the other.
+function Oak.ToggleDrawer(name, open)
+    local drawers = Oak.frame.drawers
+    if open == nil then open = not drawers[name]:IsShown() end
+    for key, drawer in pairs(drawers) do drawer:SetShown(open and key == name) end
+    Oak.SyncTutorial()
+    Oak.Render()
+end
+
+function Oak.ShowOptions() Oak.ToggleDrawer("options", true) end
+
+local function Drawer(frame, title)
+    local drawer = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    drawer:Hide()
+    drawer:SetPoint("TOPRIGHT", 0, -37)
+    drawer:SetPoint("BOTTOMRIGHT")
+    drawer:SetWidth(DRAWER_WIDTH)
+    drawer:SetFrameLevel(frame:GetFrameLevel() + 40)
+    drawer:EnableMouse(true)
+    drawer:EnableMouseWheel(true)
+    drawer:SetScript("OnMouseWheel", function() end)
+    Oak.Box(drawer, "panel")
+    local heading = Text(drawer, 15, "text")
+    heading:SetPoint("TOPLEFT", MARGIN, -13)
+    heading:SetText(title)
+    local close = Button(drawer, nil, 28, function() Oak.ToggleDrawer(drawer.name, false) end, { style = "plain", icon = "Close", iconSize = 13 })
+    close:SetPoint("TOPRIGHT", -8, -6)
+    return drawer
+end
+
+local function Heading(parent, label, y)
+    local text = Text(parent, 12, "heading")
+    text:SetPoint("TOPLEFT", MARGIN, y)
+    text:SetText(label)
+    return text
+end
+
+local function BuildFilters(frame)
+    local drawer = Drawer(frame, "Filters")
+    drawer.name, drawer.checks = "filters", {}
+    Heading(drawer, "Group already has", -48)
+    drawer.roles = {}
+    for index, role in ipairs(Oak.roles) do
+        local button = Button(drawer, roleNames[role], 88, function() Toggle(Oak.filters.roles, role) end, { role = role })
+        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 94, -66)
+        drawer.roles[role] = button
+    end
+    Heading(drawer, "Zone", -108)
+    frame.zone = Button(drawer, "All zones", DRAWER_WIDTH - MARGIN * 2, Oak.ShowZoneMenu, { arrow = true })
+    frame.zone:SetPoint("TOPLEFT", MARGIN, -126)
+    local function Add(key, label, width, x, y, get, toggle, color)
+        local check = Check(drawer, label, width, get, toggle, color)
+        check:SetPoint("TOPLEFT", MARGIN + x, y)
+        drawer.checks[key] = check
+    end
+    Heading(drawer, "Class", -168)
+    for index, class in ipairs(classes) do
+        Add(class, ClassName(class), 90, (index - 1) % 3 * 93, -186 - math.floor((index - 1) / 3) * 26,
+            function() return Oak.filters.classes[class] end, function() Toggle(Oak.filters.classes, class) end, RAID_CLASS_COLORS[class])
+    end
+    Heading(drawer, "Armor", -278)
+    for index, armor in ipairs(armors) do
+        Add(armor, armor, 90, (index - 1) % 3 * 93, -296 - math.floor((index - 1) / 3) * 26,
+            function() return Oak.filters.armor[armor] end, function() Toggle(Oak.filters.armor, armor) end)
+    end
+    Heading(drawer, "Listing", -362)
+    Add("friendly", "New players welcome", 270, 0, -380, function() return Oak.filters.friendly end, function()
+        Oak.filters.friendly = not Oak.filters.friendly
+        Oak.Refilter()
+    end)
+    drawer.clear = Button(drawer, "Clear all", 134, Oak.ClearFilters)
+    drawer.clear:SetPoint("BOTTOMLEFT", MARGIN, 16)
+    drawer.done = Button(drawer, "Show", 134, function() Oak.ToggleDrawer("filters", false) end, { style = "primary" })
+    drawer.done:SetPoint("BOTTOMRIGHT", -MARGIN, 16)
+    return drawer
+end
+
+local previews = {
+    modern = { back = { 0.07, 0.09, 0.10 }, line = { 0.81, 0.84, 0.86 }, field = { 0.21, 0.25, 0.29 }, button = { 0.89, 0.68, 0.33 } },
+    classic = { back = { 0.11, 0.07, 0.03 }, line = { 1, 0.82, 0.20 }, field = { 0.65, 0.48, 0.22 }, button = { 0.56, 0.12, 0.08 } },
+}
+
+local function LookCard(parent, name, label)
+    local card = Button(parent, label, 134, function() Oak.SetLook(name) end, { height = 84 })
+    card.label:ClearAllPoints()
+    card.label:SetPoint("BOTTOM", 0, 8)
+    local function Block(layer, color, width, height, x, y)
+        local block = card:CreateTexture(nil, layer)
+        block:SetColorTexture(color[1], color[2], color[3], 1)
+        block:SetSize(width, height)
+        block:SetPoint("TOPLEFT", x, y)
+    end
+    local preview = previews[name]
+    Block("ARTWORK", preview.back, 118, 48, 8, -8)
+    Block("OVERLAY", preview.line, 50, 5, 15, -16)
+    Block("OVERLAY", preview.field, 66, 16, 15, -32)
+    Block("OVERLAY", preview.button, 30, 16, 89, -32)
+    return card
+end
+
+local function BuildOptions(frame)
+    local drawer = Drawer(frame, "Options")
+    drawer.name, drawer.checks = "options", {}
+    Heading(drawer, "Look", -48)
+    drawer.looks = { modern = LookCard(drawer, "modern", "Modern"), classic = LookCard(drawer, "classic", "Classic") }
+    drawer.looks.modern:SetPoint("TOPLEFT", MARGIN, -66)
+    drawer.looks.classic:SetPoint("TOPRIGHT", -MARGIN, -66)
+
+    drawer.accentHeading = Heading(drawer, "Accent color", -164)
+    drawer.accents = {}
+    for index, accent in ipairs(Oak.accents) do
+        local swatch = CreateFrame("Button", nil, drawer)
+        swatch:SetSize(32, 32)
+        swatch:SetPoint("TOPLEFT", MARGIN + (index - 1) * 40, -180)
+        swatch.ring = swatch:CreateTexture(nil, "BACKGROUND")
+        swatch.ring:SetAllPoints()
+        swatch.ring:SetColorTexture(1, 1, 1, 1)
+        local gap = swatch:CreateTexture(nil, "BORDER")
+        gap:SetPoint("TOPLEFT", 2, -2)
+        gap:SetPoint("BOTTOMRIGHT", -2, 2)
+        gap:SetColorTexture(0.1, 0.12, 0.145, 1)
+        local fill = swatch:CreateTexture(nil, "ARTWORK")
+        fill:SetPoint("TOPLEFT", 4, -4)
+        fill:SetPoint("BOTTOMRIGHT", -4, 4)
+        fill:SetColorTexture(accent.color[1], accent.color[2], accent.color[3], 1)
+        swatch:SetScript("OnClick", function()
+            Oak.db.accent = accent.key
+            Oak.ApplyLook()
+            Oak.Render()
+        end)
+        swatch:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(accent.label)
+            GameTooltip:Show()
+        end)
+        swatch:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        drawer.accents[accent.key] = swatch
+    end
+
+    -- Everything below the accent row moves up in the classic look, which has no accent choice.
+    local lower = CreateFrame("Frame", nil, drawer)
+    lower:SetSize(DRAWER_WIDTH, 230)
+    Oak.Paint(function()
+        local modern = Oak.db.look ~= "classic"
+        lower:ClearAllPoints()
+        lower:SetPoint("TOPLEFT", 0, modern and -226 or -164)
+        drawer.accentHeading:SetShown(modern)
+        for _, swatch in pairs(drawer.accents) do swatch:SetShown(modern) end
+    end)
+    Heading(lower, "Window size", 0)
+    drawer.scales = {}
+    for index, value in ipairs({ 0.8, 0.9, 1, 1.1, 1.2 }) do
+        local button = Button(lower, string.format("%d%%", value * 100), 52, function()
+            Oak.db.scale = value
+            Oak.frame:SetScale(value)
+            Oak.ApplyLook()
+            Oak.Render()
+        end)
+        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 56, -18)
+        drawer.scales[value] = button
+    end
+    Heading(lower, "Whisper message", -60)
+    drawer.whisper = Oak.Input(lower, "Leave blank to type your own", 180)
+    drawer.whisper:SetPoint("TOPLEFT", MARGIN, -78)
+    drawer.whisper:SetPoint("TOPRIGHT", -MARGIN, -78)
+    drawer.whisper:SetText(Oak.db.customWhisper or "")
+    drawer.whisper.placeholder:SetShown(drawer.whisper:GetText() == "")
+    drawer.whisper:SetScript("OnTextChanged", function(self)
+        Oak.db.customWhisper = self:GetText()
+        self.placeholder:SetShown(self:GetText() == "")
+    end)
+    local help = Text(lower, 11, "dim")
+    help:SetPoint("TOPLEFT", MARGIN, -110)
+    help:SetText("If filled in, Whisper sends this right away.")
+    drawer.checks.autoOpen = Check(lower, "Open with Blizzard's browser", 276, function() return Oak.db.autoOpen end, function()
+        Oak.db.autoOpen = not Oak.db.autoOpen
+        Oak.InstallAutoOpen()
+    end)
+    drawer.checks.autoOpen:SetPoint("TOPLEFT", MARGIN, -138)
+    drawer.checks.levels = Check(lower, "Show activities outside my level", 276, function()
+        return GetCVarBool("disableSuggestedLevelActivityFilter")
+    end, function()
+        if Oak.IsSearching() then return end
+        SetCVar("disableSuggestedLevelActivityFilter", not GetCVarBool("disableSuggestedLevelActivityFilter"))
+        Oak.Render()
+    end)
+    drawer.checks.levels:SetPoint("TOPLEFT", MARGIN, -164)
+    drawer.checks.tutorial = Check(lower, "Show tutorial on open", 170, function() return Oak.db.tutorial end, function()
+        Oak.db.tutorial = not Oak.db.tutorial
+        if not Oak.db.tutorial then Oak.CloseTutorial() end
+    end)
+    drawer.checks.tutorial:SetPoint("TOPLEFT", MARGIN, -190)
+    drawer.startTutorial = Button(lower, "Start now", 80, function()
+        Oak.StartTutorial()
+        Oak.Render()
+    end, { height = 24 })
+    drawer.startTutorial:SetPoint("TOPRIGHT", -MARGIN, -190)
+    local reset = Button(drawer, "Reset position", 134, Oak.ResetPosition)
+    reset:SetPoint("BOTTOMLEFT", MARGIN, 16)
+    local supporters = Button(drawer, "Supporters", 134, Oak.ShowSupporters)
+    supporters:SetPoint("BOTTOMRIGHT", -MARGIN, 16)
+    return drawer
+end
+
+local function BuildTitleBar(frame)
+    local bar = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    bar:SetPoint("TOPLEFT")
+    bar:SetPoint("TOPRIGHT")
+    bar:SetHeight(38)
+    Oak.Box(bar, "bar")
+    bar:EnableMouse(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function() frame:StartMoving() end)
+    bar:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        local point, _, relativePoint, x, y = frame:GetPoint()
+        Oak.db.position = { point, relativePoint, x, y }
+    end)
+    -- Sits above the bar so the round classic logo can overlap the toolbar.
+    local crest = CreateFrame("Frame", nil, frame)
+    crest:SetFrameLevel(bar:GetFrameLevel() + 5)
+    crest.logo = crest:CreateTexture(nil, "ARTWORK")
+    crest.logo:SetAllPoints()
+    crest.logo:SetTexture(LOGO)
+    local title = Text(bar, 15, "text")
+    title:SetText("|cffff5a3cOAK|r LFG Sorter - Forever")
+    Oak.Paint(function()
+        local modern = Oak.db.look ~= "classic"
+        crest:ClearAllPoints()
+        crest:SetSize(modern and 28 or 66, modern and 28 or 66)
+        crest:SetPoint("TOPLEFT", modern and 12 or 2, modern and -5 or -2)
+        title:ClearAllPoints()
+        title:SetPoint(modern and "LEFT" or "CENTER", modern and 48 or 0, 0)
+    end)
+    frame.close = Button(bar, nil, 28, function() frame:Hide() end, { style = "plain", icon = "Close", iconSize = 13 })
+    frame.close:SetPoint("RIGHT", -6, 0)
+    frame.options = Button(bar, "Options", 82, function() Oak.ToggleDrawer("options") end, { style = "plain", icon = "Options" })
+    frame.options:SetPoint("RIGHT", frame.close, "LEFT", -4, 0)
+end
+
+local function BuildToolbar(frame)
+    frame.category = Button(frame, "Category", 128, Oak.ShowCategoryMenu, { arrow = true })
+    Oak.Paint(function()
+        frame.category:ClearAllPoints()
+        frame.category:SetPoint("TOPLEFT", Oak.db.look == "classic" and 74 or MARGIN, -48)
+    end)
+    frame.activity = Button(frame, "All activities", 190, Oak.ShowActivityMenu, { arrow = true })
+    frame.activity:SetPoint("LEFT", frame.category, "RIGHT", 8, 0)
+    frame.refresh = Button(frame, "Refresh", 90, Oak.Search, { icon = "Refresh", iconSize = 15 })
+    frame.refresh:SetPoint("TOPRIGHT", -MARGIN, -48)
+    frame.search = Oak.Input(frame, "Search name, activity, note or zone", 120)
+    frame.search:SetPoint("LEFT", frame.activity, "RIGHT", 8, 0)
+    frame.search:SetPoint("RIGHT", frame.refresh, "LEFT", -8, 0)
+    frame.search:SetScript("OnTextChanged", function(self)
+        Oak.filters.text = self:GetText()
+        self.placeholder:SetShown(self:GetText() == "")
+        Oak.Refilter()
+    end)
+
+    frame.kindButtons = {}
+    for index, kind in ipairs({ "All", "Group", "Player" }) do
+        local button = Button(frame, kind, 84, function()
+            Oak.filters.kind = kind
+            Oak.Refilter()
+        end, { style = "tab" })
+        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 86, -84)
+        frame.kindButtons[kind] = button
+    end
+    frame.roleLabel = Text(frame, 13, "dim", "RIGHT")
+    frame.roleLabel:SetPoint("TOPLEFT", 276, -91)
+    frame.roleLabel:SetWidth(66)
+    frame.roleButtons = {}
+    for index, role in ipairs(Oak.roles) do
+        local button = Button(frame, roleNames[role], 82, function() Toggle(RoleFilter(), role) end, { role = role })
+        button:SetPoint("TOPLEFT", 350 + (index - 1) * 88, -84)
+        frame.roleButtons[role] = button
+    end
+    frame.filterButton = Button(frame, "Filters", 100, function() Oak.ToggleDrawer("filters") end, { icon = "Filter", iconSize = 14 })
+    frame.filterButton:SetPoint("TOPRIGHT", -MARGIN, -84)
+
+    frame.status = Text(frame, 12, "dim")
+    frame.status:SetPoint("TOPLEFT", MARGIN + 2, -123)
+    frame.chips = {}
+    for index = 1, MAX_CHIPS do
+        frame.chips[index] = Button(frame, "", 60, function(self)
+            self.tag.remove()
+            Oak.Refilter()
+        end, { height = 22, size = 12, textColor = "body" })
+    end
+    frame.clearFilters = Button(frame, "Clear all", 62, Oak.ClearFilters, { style = "plain", height = 22, size = 12 })
+end
+
+local function BuildList(frame)
+    local list = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    frame.listing = list
+    list:SetPoint("TOPLEFT", MARGIN, -LIST_TOP)
+    list:SetSize(WIDTH - MARGIN * 2, HEADER_HEIGHT + ROWS * ROW_HEIGHT + 2)
+    Oak.Box(list, "list")
+    frame.headers = {}
+    for _, col in ipairs(columns) do
+        local header = Button(list, col.label, col.width, function()
+            if Oak.sortKey == col.key then Oak.descending = not Oak.descending
+            else Oak.sortKey, Oak.descending = col.key, false end
+            Oak.Refilter()
+        end, { style = "plain", height = HEADER_HEIGHT - 2, size = 12, textColor = "heading" })
+        header:SetPoint("TOPLEFT", col.x + 1, -1)
+        header.label:ClearAllPoints()
+        header.label:SetPoint(col.center and "CENTER" or "LEFT", col.center and 0 or 7, 0)
+        header.sort = Icon(header, "Sort", 10, "accent")
+        header.sort:SetPoint("LEFT", header.label, "RIGHT", 2, 0)
+        frame.headers[col.key] = header
+    end
+    frame.rows = {}
+    for index = 1, ROWS do frame.rows[index] = MakeRow(list, index) end
+    frame.empty = Text(list, 14, "body", "CENTER")
+    frame.empty:SetPoint("TOP", 0, -130)
+    frame.empty:SetWidth(600)
+    frame.empty:SetWordWrap(true)
+
+    local scroll = CreateFrame("Slider", nil, list)
+    frame.scroll = scroll
+    scroll:SetOrientation("VERTICAL")
+    scroll:SetPoint("TOPRIGHT", -2, -HEADER_HEIGHT)
+    scroll:SetPoint("BOTTOMRIGHT", -2, 3)
+    scroll:SetWidth(8)
+    local thumb = scroll:CreateTexture(nil, "ARTWORK")
+    thumb:SetSize(6, 60)
+    scroll:SetThumbTexture(thumb)
+    Oak.Paint(function(current)
+        local color = current.control[2]
+        thumb:SetColorTexture(color[1], color[2], color[3], 1)
+    end)
+    scroll:SetMinMaxValues(0, 0)
+    scroll:SetValueStep(1)
+    scroll:SetObeyStepOnDrag(true)
+    scroll:SetScript("OnValueChanged", function(_, value)
+        Oak.offset = math.floor(value + 0.5)
+        Oak.RenderRows()
+    end)
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, delta)
+        scroll:SetValue(math.max(0, math.min(math.max(0, #Oak.visible - ROWS), Oak.offset - delta * 3)))
+    end)
+end
+
 function Oak.BuildUI()
-    local frame = CreateFrame("Frame", "OakLFGSorterForeverFrame", UIParent, "PortraitFrameTemplate")
+    local frame = CreateFrame("Frame", "OakLFGSorterForeverFrame", UIParent, "BackdropTemplate")
     Oak.frame = frame
     frame:Hide()
-    frame:SetSize(660, 484)
+    frame:SetSize(WIDTH, HEIGHT)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
@@ -403,195 +641,141 @@ function Oak.BuildUI()
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetScale(Oak.db.scale)
-    if frame.SetTitle then frame:SetTitle("|cffe03d02OAK|r LFG Sorter |cff999999- Forever|r") end
-    if frame.TitleText then frame.TitleText:SetText("|cffe03d02OAK|r LFG Sorter - Forever") end
-    if frame.PortraitContainer and frame.PortraitContainer.portrait then
-        frame.PortraitContainer.portrait:SetTexture("Interface\\AddOns\\OakLFGSorterForever\\Media\\Logo.tga")
-    end
-    if frame.Bg then frame.Bg:SetColorTexture(0.075, 0.045, 0.018, 0.98) end
-    if frame.Inset then frame.Inset:Hide() end
-    if frame.TopTileStreaks then frame.TopTileStreaks:Hide() end
-    local drag = CreateFrame("Frame", nil, frame)
-    drag:SetPoint("TOPLEFT", 64, -3)
-    drag:SetPoint("TOPRIGHT", -30, -3)
-    drag:SetHeight(28)
-    drag:EnableMouse(true)
-    drag:RegisterForDrag("LeftButton")
-    drag:SetScript("OnDragStart", function() frame:StartMoving() end)
-    drag:SetScript("OnDragStop", function()
-        frame:StopMovingOrSizing()
-        local point, _, relativePoint, x, y = frame:GetPoint()
-        Oak.db.position = { point, relativePoint, x, y }
-    end)
+    Oak.Box(frame, "window")
     if Oak.db.position then
         local p = Oak.db.position
         frame:ClearAllPoints()
         frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
     end
     tinsert(UISpecialFrames, "OakLFGSorterForeverFrame")
-    frame.CloseButton:SetScript("OnClick", function() frame:Hide() end)
     frame:SetScript("OnShow", Oak.OnShow)
     frame:SetScript("OnHide", Oak.OnHide)
     frame:SetScript("OnEvent", Oak.OnEvent)
 
-    frame.category = Button(frame, "Category", 150, 72, -43, Oak.ShowCategoryMenu)
-    frame.activity = Button(frame, "All activities", 229, 228, -43, Oak.ShowActivityMenu)
-    Dropdown(frame.category)
-    Dropdown(frame.activity)
-    frame.refresh = Button(frame, "Refresh", 83, 463, -43, Oak.Search)
-    Dropdown(Button(frame, "Options", 92, 552, -43, Oak.ShowOptions))
-    frame.kindButtons = {}
-    for index, kind in ipairs({ "All", "Group", "Player" }) do
-        local label = kind == "All" and "All" or kind .. "s"
-        frame.kindButtons[kind] = Button(frame, label, 64, 14 + (index - 1) * 68, -76, function()
-            Oak.filters.kind = kind
-            Oak.Refilter()
-        end)
-    end
-    frame.role = Button(frame, "Any role", 264, 236, -76, Oak.ShowRoleMenu)
-    Dropdown(frame.role)
-    frame.clearFilters = Button(frame, "Clear filters", 136, 508, -76, function()
-        Oak.filters.kind, Oak.filters.friendly = "All", false
-        wipe(Oak.filters.playerRoles)
-        wipe(Oak.filters.roles)
-        Oak.filters.zone, Oak.filters.myZone = nil, nil
-        wipe(Oak.filters.classes); wipe(Oak.filters.armor)
-        frame.search:SetText("")
-        Oak.Refilter()
-    end)
-    Button(frame, "Class / Armor Filters", 136, 508, -102, Oak.ShowClassArmor)
-
-    frame.search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-    frame.search:SetSize(237, 22)
-    frame.search:SetPoint("TOPLEFT", 20, -106)
-    frame.search:SetAutoFocus(false)
-    frame.search:SetFont(FONT, 11, "")
-    frame.search:SetMaxLetters(120)
-    frame.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    frame.search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    frame.search:SetScript("OnTextChanged", function(self)
-        Oak.filters.text = self:GetText()
-        Oak.Refilter()
-    end)
-    frame.zone = Button(frame, "All zones", 230, 270, -102, Oak.ShowZoneMenu)
-    Dropdown(frame.zone)
-    frame.search:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Filter name, activity, note, or zone")
-        GameTooltip:Show()
-    end)
-    frame.search:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    frame.headers = {}
-    for _, col in ipairs(columns) do
-        local header = Button(frame, col.label, col.width, 14 + col.x, -129, function()
-            if Oak.sortKey == col.key then Oak.descending = not Oak.descending
-            else Oak.sortKey, Oak.descending = col.key, false end
-            Oak.Refilter(false)
-        end)
-        header:SetHeight(18)
-        header.label:SetFont(FONT, 10, "")
-        frame.headers[col.key] = header
-    end
-    frame.rows = {}
-    for index = 1, ROWS do frame.rows[index] = MakeRow(frame, index) end
-    frame.empty = Text(frame, 12)
-    frame.empty:SetPoint("TOP", 0, -225)
-    frame.empty:SetWidth(600)
-    frame.empty:SetJustifyH("CENTER")
-    frame.empty:SetWordWrap(true)
-    frame.empty:SetTextColor(0.80, 0.72, 0.55)
-    frame:EnableMouseWheel(true)
-    frame:SetScript("OnMouseWheel", function(_, delta)
-        frame.scroll:SetValue(math.max(0, math.min(math.max(0, #Oak.visible - ROWS), Oak.offset - delta * 3)))
-    end)
-    frame.scroll = CreateFrame("Slider", nil, frame, "UIPanelScrollBarTemplate")
-    frame.scroll:SetPoint("TOPRIGHT", -7, -166)
-    frame.scroll:SetPoint("BOTTOMRIGHT", -7, 85)
-    frame.scroll:SetMinMaxValues(0, 0)
-    frame.scroll:SetValueStep(1)
-    frame.scroll:SetObeyStepOnDrag(true)
-    frame.scroll:SetScript("OnValueChanged", function(_, value)
-        Oak.offset = math.floor(value + 0.5)
-        Oak.RenderRows()
-    end)
-    frame.status = Text(frame, 10)
-    frame.status:SetPoint("TOPLEFT", 16, -422)
-    frame.status:SetWidth(622)
-    frame.status:SetTextColor(0.80, 0.72, 0.55)
-    frame.list = Button(frame, "List / Edit", 94, 14, -445, function() Oak.OpenNative(1) end)
-    Button(frame, "Blizzard", 80, 114, -445, function() Oak.OpenNative(2) end)
-    frame.selection = Text(frame, 10)
-    frame.selection:SetPoint("TOPLEFT", 202, -450)
-    frame.selection:SetWidth(214)
-    frame.whisper = Button(frame, "Whisper", 106, 422, -445, Oak.Whisper)
-    frame.invite = Button(frame, "Invite", 106, 534, -445, Oak.Invite)
+    BuildTitleBar(frame)
+    BuildToolbar(frame)
+    BuildList(frame)
+    frame.list = Button(frame, "List yourself", 124, function() Oak.OpenNative(1) end, { style = "primary" })
+    frame.list:SetPoint("BOTTOMLEFT", MARGIN, 16)
+    frame.native = Button(frame, "Blizzard's finder", 124, function() Oak.OpenNative(2) end)
+    frame.native:SetPoint("LEFT", frame.list, "RIGHT", 8, 0)
+    frame.notice = Text(frame, 13, "body", "RIGHT")
+    frame.notice:SetPoint("LEFT", frame.native, "RIGHT", 12, 0)
+    frame.notice:SetPoint("BOTTOMRIGHT", -MARGIN, 23)
+    frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame) }
 end
 
-local function LayoutColumns(frame, hideActivity)
-    if frame.activityColumnHidden == hideActivity then return end
-    frame.activityColumnHidden = hideActivity
-    local x = 0
-    for _, col in ipairs(columns) do
-        local shown = col.key ~= "activity" or not hideActivity
-        local width = col.width + (col.key == "note" and hideActivity and columns[4].width or 0)
-        local header = frame.headers[col.key]
-        header:SetShown(shown)
-        header:ClearAllPoints()
-        header:SetPoint("TOPLEFT", 14 + x, -129)
-        header:SetWidth(width)
-        for _, row in ipairs(frame.rows) do
-            local field = row.fields[col.key]
-            if field then
-                field:SetShown(shown)
-                field:ClearAllPoints()
-                field:SetPoint("LEFT", x + 3, 0)
-                field:SetWidth(width - 6)
-            else
-                for index, role in ipairs(Oak.roles) do
-                    local icon = row.roleIcons[role]
-                    icon:ClearAllPoints()
-                    icon:SetPoint("CENTER", row, "LEFT", x + width / 2 + (index - 2) * 25, 3)
+local function RenderRoles(row, result)
+    local center = columns[4].x + columns[4].width / 2
+    local slots = Oak.GetRoleSlots(result)
+    for _, count in ipairs(row.roleCounts) do count:SetText("") end
+    if slots then
+        for index, icon in ipairs(row.slots) do
+            local slot = slots[index]
+            icon:SetShown(slot ~= nil)
+            if slot then
+                if slot.filled then
+                    icon:SetVertexColor(1, 1, 1, 1)
+                    icon:SetAtlas(Oak.roleAtlases[slot.role])
+                else
+                    icon:SetTexture(Oak.openRoleTextures[slot.role])
+                    icon:SetTexCoord(0, 1, 0, 1)
+                    icon:SetVertexColor(Oak.Color("hollow"))
                 end
+                icon:ClearAllPoints()
+                icon:SetPoint("CENTER", row, "LEFT", center + (index - (#slots + 1) / 2) * 20, 0)
             end
         end
-        if shown then x = x + width end
+        return
     end
+    for index, icon in ipairs(row.slots) do
+        local role = Oak.roles[index]
+        icon:SetShown(role ~= nil)
+        if role then
+            icon:SetVertexColor(1, 1, 1, 1)
+            icon:SetAtlas(Oak.roleAtlases[role])
+            icon:ClearAllPoints()
+            icon:SetPoint("CENTER", row, "LEFT", center - 40 + (index - 1) * 34, 0)
+            row.roleCounts[index]:ClearAllPoints()
+            row.roleCounts[index]:SetPoint("LEFT", icon, "RIGHT", 1, 0)
+            row.roleCounts[index]:SetText(result.roles[role])
+        end
+    end
+end
+
+local function Detail(result)
+    if result.kind == "Player" then return ClassName(result.class) end
+    if result.maxPlayers and result.maxPlayers >= result.size then
+        return string.format("Group, %d of %d", result.size, result.maxPlayers)
+    end
+    return string.format("Group of %d", result.size)
 end
 
 function Oak.RenderRows()
-    local frame = Oak.frame
-    for index, row in ipairs(frame.rows) do
+    local searching = Oak.IsSearching()
+    for index, row in ipairs(Oak.frame.rows) do
         local result = Oak.visible[Oak.offset + index]
         row.result = result
         row:SetShown(result ~= nil)
         if result then
-            local selected = Oak.selected == result.id
-            local shade = index % 2 == 0 and 0.09 or 0.13
-            row.bg:SetColorTexture(selected and 0.28 or shade, selected and 0.18 or shade * 0.70, selected and 0.055 or shade * 0.38, 0.98)
-            row.fields.kind:SetText(result.hasSelf and "You" or result.kind)
-            row.fields.name:SetText(result.name)
+            row.bg:SetColorTexture(Oak.Color(result.hasSelf and "mine" or index % 2 == 0 and "even" or "odd"))
+            row.fields.name:SetText(result.hasSelf and "Your listing" or result.name)
             local color = result.class and RAID_CLASS_COLORS[result.class]
-            row.fields.name:SetTextColor(color and color.r or 1, color and color.g or 0.82, color and color.b or 0)
+            if color then row.fields.name:SetTextColor(color.r, color.g, color.b)
+            else row.fields.name:SetTextColor(Oak.Color("text")) end
+            row.fields.detail:SetText(Detail(result))
             row.fields.level:SetText(result.level > 0 and result.level or "-")
-            row.fields.activity:SetText(result.hasSelf and "Your listing" or result.activity)
-            row.fields.activity:SetTextColor(0.88, 0.77, 0.53)
-            row.fields.age:SetText(result.age < 60 and "<1m" or math.floor(result.age / 60) .. "m")
+            row.fields.activity:SetText(result.activity)
             row.fields.note:SetText(result.note ~= "" and result.note or result.style)
-            row.fields.note:SetTextColor(0.80, 0.80, 0.80)
+            row.fields.age:SetText(result.age < 60 and "<1m" or math.floor(result.age / 60) .. "m")
             row.fields.zone:SetText(result.zone and result.zone ~= "" and result.zone or "Unknown")
-            row.fields.zone:SetTextColor(0.88, 0.77, 0.53)
-            for _, role in ipairs(Oak.roles) do
-                local count = result.roles[role]
-                row.roleIcons[role]:SetAlpha(count > 0 and 1 or 0.18)
-                row.roleCounts[role]:SetText(result.kind == "Group" and count or "")
+            RenderRoles(row, result)
+            local player = result.kind == "Player" and not result.hasSelf
+            local group = result.kind == "Group" and not result.hasSelf
+            row.edit:SetShown(result.hasSelf and true or false)
+            row.whisper:SetShown(group)
+            row.message:SetShown(player)
+            row.invite:SetShown(player)
+            if group then row.whisper:SetEnabled(not searching) end
+            if player then
+                row.message:SetEnabled(not searching)
+                row.invite:SetEnabled(not searching and Oak.GetInviteAction(result.id) ~= nil)
             end
         end
     end
 end
 
+local function RenderTags(frame, tags)
+    local x = MARGIN + 12 + frame.status:GetStringWidth()
+    local limit = WIDTH - MARGIN - 70
+    for index, chip in ipairs(frame.chips) do
+        local tag = tags[index]
+        -- The last tag that fits stands in for the rest and opens the panel.
+        local rest = #tags - index + 1
+        if tag and rest > 1 and (index == MAX_CHIPS or x > limit - 260) then
+            tag = { label = rest .. " more", remove = function() Oak.ToggleDrawer("filters", true) end }
+            tags = {}
+        end
+        chip.tag = tag
+        chip:SetShown(tag ~= nil)
+        if tag then
+            chip.label:SetText(tag.label .. (tags[index] and "  x" or ""))
+            chip:SetWidth(chip.label:GetStringWidth() + 16)
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPLEFT", x, -118)
+            x = x + chip.label:GetStringWidth() + 22
+        end
+    end
+    frame.clearFilters:ClearAllPoints()
+    frame.clearFilters:SetPoint("TOPLEFT", x, -118)
+end
+
+local function Plural(count, word) return string.format("%d %s%s", count, word, count == 1 and "" or "s") end
+
 function Oak.Render()
     local frame = Oak.frame
     if not frame or not frame:IsShown() then return end
+    local filters = Oak.filters
     local searching = Oak.IsSearching()
     local searchFailed = Oak.searchFailed
     if searchFailed == nil then searchFailed = LFGBrowseFrame.searchFailed end
@@ -599,54 +783,64 @@ function Oak.Render()
     local info = category > 0 and C_LFGList.GetLfgCategoryInfo(category)
     frame.category.label:SetText(info and info.name or "Choose category")
     local activities = Oak.GetActivities()
-    LayoutColumns(frame, #activities == 1)
     local activity = #activities == 1 and C_LFGList.GetActivityInfoTable(activities[1])
     frame.activity.label:SetText(activity and LFGUtil_GetActivityInfoName(activity) or #activities > 1 and #activities .. " activities" or "All activities")
     frame.category:SetEnabled(not searching)
     frame.activity:SetEnabled(not searching and category > 0)
     frame.refresh:SetEnabled(not Oak.retryCooldown and category > 0)
     frame.refresh.label:SetText(searching and "Retry" or "Refresh")
-    frame.zone.label:SetText(Oak.filters.myZone and "My zone" or Oak.filters.zone or "All zones")
-    for key, button in pairs(frame.kindButtons) do Selected(button, Oak.filters.kind == key) end
-    if Oak.filters.kind == "Player" then
-        local selectedRoles = {}
-        for _, role in ipairs(Oak.roles) do
-            if Oak.filters.playerRoles[role] then selectedRoles[#selectedRoles + 1] = playerRoleLabels[role] end
-        end
-        frame.role.label:SetText(#selectedRoles == 0 and "Any role" or table.concat(selectedRoles, " or "))
-        Selected(frame.role, #selectedRoles > 0)
-    else
-        local selectedRoles = {}
-        for _, role in ipairs(roleOrder) do
-            if Oak.filters.roles[role] then selectedRoles[#selectedRoles + 1] = roleLabels[role] end
-        end
-        frame.role.label:SetText(#selectedRoles == 0 and "Any role"
-            or #selectedRoles <= 2 and table.concat(selectedRoles, " + ")
-            or #selectedRoles .. " role filters")
-        Selected(frame.role, #selectedRoles > 0)
+
+    frame.kindButtons.All.label:SetText("All " .. Oak.loadedGroups + Oak.loadedPlayers)
+    frame.kindButtons.Group.label:SetText("Groups " .. Oak.loadedGroups)
+    frame.kindButtons.Player.label:SetText("Players " .. Oak.loadedPlayers)
+    for key, button in pairs(frame.kindButtons) do Oak.SetActive(button, filters.kind == key) end
+    frame.roleLabel:SetText(filters.kind == "Player" and "I need a" or "I can play")
+    local roles = RoleFilter()
+    for role, button in pairs(frame.roleButtons) do Oak.SetActive(button, roles[role]) end
+    for key, header in pairs(frame.headers) do
+        header.sort:SetShown(Oak.sortKey == key)
+        header.sort:SetTexCoord(0, 1, Oak.descending and 1 or 0, Oak.descending and 0 or 1)
     end
-    for key, button in pairs(frame.headers) do Selected(button, Oak.sortKey == key) end
-    if Oak.classArmorPanel then
-        for class, cb in pairs(Oak.classArmorPanel.classChecks) do cb:SetChecked(Oak.filters.classes[class] or false) end
-        for armor, cb in pairs(Oak.classArmorPanel.armorChecks) do cb:SetChecked(Oak.filters.armor[armor] or false) end
+
+    local status = Plural(Oak.groupCount, "group") .. ", " .. Plural(Oak.playerCount, "player")
+    if searching then status = Oak.retryCooldown and "Searching... retry available shortly." or "Searching... click Retry if the search stalls."
+    elseif searchFailed then status = "Search failed. Click Refresh to retry." end
+    frame.status:SetText(status)
+    local tags = Oak.GetFilterTags()
+    frame.filterButton.label:SetText(#tags > 0 and "Filters (" .. #tags .. ")" or "Filters")
+    Oak.SetActive(frame.filterButton, #tags > 0)
+    frame.clearFilters:SetShown(#tags > 0 or filters.kind ~= "All" or filters.text ~= "" or next(roles) ~= nil)
+    RenderTags(frame, tags)
+
+    if frame.drawers.filters:IsShown() then
+        local drawer = frame.drawers.filters
+        frame.zone.label:SetText(filters.myZone and "My zone" or filters.zone or "All zones")
+        for role, button in pairs(drawer.roles) do
+            Oak.SetActive(button, filters.roles[role])
+            button:SetEnabled(filters.kind ~= "Player")
+        end
+        for _, check in pairs(drawer.checks) do check:Refresh() end
+        drawer.done.label:SetText("Show " .. Oak.groupCount + Oak.playerCount)
     end
-    frame.scroll:SetMinMaxValues(0, math.max(0, #Oak.visible - ROWS))
+    if frame.drawers.options:IsShown() then
+        local drawer = frame.drawers.options
+        for name, card in pairs(drawer.looks) do Oak.SetActive(card, Oak.db.look == name) end
+        for key, swatch in pairs(drawer.accents) do swatch.ring:SetAlpha((Oak.db.accent or "amber") == key and 1 or 0) end
+        for value, button in pairs(drawer.scales) do Oak.SetActive(button, Oak.db.scale == value) end
+        for _, check in pairs(drawer.checks) do check:Refresh() end
+    end
+
+    local listed = Oak.groupCount + Oak.playerCount
     Oak.offset = math.min(Oak.offset, math.max(0, #Oak.visible - ROWS))
-    frame.scroll:SetValue(Oak.offset)
+    local offset = Oak.offset
+    frame.scroll:SetMinMaxValues(0, math.max(0, #Oak.visible - ROWS))
+    frame.scroll:SetValue(offset)
     frame.scroll:SetShown(#Oak.visible > ROWS)
-    frame.empty:SetShown(#Oak.visible == 0)
+    frame.empty:SetShown(listed == 0)
     frame.empty:SetText(searching and "Searching..." or searchFailed and "Search failed. Click Refresh to try again."
         or category == 0 and "Choose a category to find players and groups."
-        or #Oak.results > 0 and "No listings match your filters." or "No listings found. Click Refresh to search again.")
-    local status = string.format("%d shown / %d loaded | %d groups, %d players", #Oak.visible, #Oak.results, Oak.groupCount, Oak.playerCount)
-    if Oak.filters.friendly then status = status .. " | New-player friendly" end
-    if searching then status = Oak.retryCooldown and "Searching... retry available shortly." or "Searching... click Retry if the search stalls."
-    elseif searchFailed then status = "Search failed. Previous results shown; click Refresh to retry." end
-    frame.status:SetText(status)
-    local selected = not searching and Oak.GetActionInfo(Oak.selected)
-    frame.selection:SetText(selected and selected.leaderName or "Select a listing")
-    frame.whisper:SetEnabled(selected ~= nil and selected ~= false)
-    frame.invite:SetEnabled(not searching and Oak.GetInviteAction(Oak.selected) ~= nil)
-    frame.list.label:SetText(C_LFGList.HasActiveEntryInfo() and "Edit listing" or "List yourself")
+        or #Oak.results > #Oak.visible and "No listings match your filters." or "No listings found. Click Refresh to search again.")
+    frame.list.label:SetText(C_LFGList.HasActiveEntryInfo() and "Edit my listing" or "List yourself")
+    frame.notice:SetText(Oak.notice or "")
     Oak.RenderRows()
 end

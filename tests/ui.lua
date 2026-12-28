@@ -2,15 +2,18 @@ local Oak, checks = {}, 0
 local function check(value, label) assert(value, label); checks = checks + 1 end
 local function noop() end
 local methods = {}
-for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha" }) do methods[key] = noop end
+for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel" }) do methods[key] = noop end
 local function object()
     return setmetatable({ scripts = {}, events = {}, shown = true, text = "", enabled = true }, { __index = methods })
 end
+function methods:GetFrameLevel() return 1 end
+function methods:GetStringWidth() return #self.text * 6 end
 function methods:SetPoint(...) self.point = {...} end
 function methods:GetPoint() return unpack(self.point or {"CENTER", UIParent, "CENTER", 0, 0}) end
 function methods:SetSize(w,h) self.width,self.height=w,h end
 function methods:SetWidth(w) self.width=w end
 function methods:SetHeight(h) self.height=h end
+function methods:GetHeight() return self.height or 0 end
 function methods:SetScale(scale) self.scale=scale end
 function methods:SetScript(key, callback) self.scripts[key]=callback end
 function methods:HookScript(key, callback)
@@ -101,8 +104,9 @@ function menu:CreateButton(label,callback) menuItems[label]=callback; return sel
 function menu:CreateCheckbox(label,selected,callback) menuItems[label]=callback; return self end
 function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; return self end
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
+CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","UI","Core"}) do
+for _,name in ipairs({"Data","Skin","UI","Tutorial","Core"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -110,26 +114,74 @@ check(Oak.frame==nil,"lazy login")
 SlashCmdList.OAKLFGFOREVER("")
 check(Oak.frame and Oak.frame:IsShown(),"slash builds and opens UI")
 check(#Oak.frame.rows==9,"fixed nine-row pool")
-check(Oak.frame.width==660 and Oak.frame.height==484,"compact frame dimensions")
-LFGBrowseFrame.ActivityDropdown.selectedValues = {7}
-Oak.Render()
-check(not Oak.frame.headers.activity:IsShown() and not Oak.frame.rows[1].fields.activity:IsShown(), "single activity hides header and row field")
-check(Oak.frame.headers.note.width == 213 and Oak.frame.headers.age.width == 36, "single activity expands notes without resizing age")
-check(Oak.frame.rows[1].fields.zone.justifyH == "CENTER" and Oak.frame.rows[1].fields.name.justifyH == "LEFT"
-    and Oak.frame.rows[1].fields.note.justifyH == "LEFT", "zone centered and free text left aligned")
-LFGBrowseFrame.ActivityDropdown.selectedValues = {7, 8}
-Oak.Render()
-check(Oak.frame.headers.activity:IsShown() and Oak.frame.rows[1].fields.activity:IsShown()
-    and Oak.frame.headers.note.width == 97, "multiple activities restore column and note width")
-check(Oak.frame.headers.note.point[2] + Oak.frame.headers.note.width == 636, "columns retain original right edge")
-LFGBrowseFrame.ActivityDropdown.selectedValues = {}
-Oak.Render()
-check(Oak.frame.headers.activity:IsShown(), "all activities retains activity column")
-check(not Oak.frame.whisper.enabled and not Oak.frame.invite.enabled,"empty selection disables actions")
+check(Oak.frame.width==800 and Oak.frame.height==594,"frame dimensions")
 check(Oak.frame.empty.text:find("Choose a category",1,true),"initial empty state")
 check(Oak.frame.events.LFG_LIST_SEARCH_RESULTS_RECEIVED,"visible events registered")
-Oak.ShowOptions(Oak.frame)
-check(menuItems["Open with Blizzard's browser"]~=nil,"options menu constructed")
+local drawers = Oak.frame.drawers
+local guide = Oak.tutorialPanel
+local function Press(key) guide[key].scripts.OnClick(guide[key]) end
+check(guide:IsShown() and guide.groups:IsShown() and guide.players:IsShown() and not guide.next:IsShown(), "tutorial opens with a choice on first use")
+Press("groups")
+check(guide.count.text == "1 of 6" and Oak.filters.kind == "All", "groups path starts")
+Press("next")
+check(Oak.filters.kind == "Group" and guide.off:IsShown(), "groups path shows the groups tab")
+Oak.ToggleDrawer("filters")
+check(not guide:IsShown() and Oak.tutorialState.step == 2, "tutorial steps aside for a drawer")
+Oak.ToggleDrawer("filters")
+check(guide:IsShown() and guide.count.text == "2 of 6", "tutorial resumes on the same step")
+Press("back"); Press("back")
+check(guide.groups:IsShown(), "back returns to the choice")
+Press("groups")
+for _ = 1, 5 do Press("next") end
+check(guide.done:IsShown() and guide.again:IsShown() and guide.other:IsShown() and not guide.next:IsShown(), "last step asks about next time")
+Press("other")
+for _ = 1, 4 do Press("next") end
+check(Oak.filters.kind == "Player" and guide.done:IsShown() and not guide.other:IsShown(), "players path follows and ends")
+Press("again")
+check(Oak.db.tutorial and not guide:IsShown(), "tutorial can be kept for next time")
+Oak.frame:Hide(); Oak.frame:Show()
+check(guide:IsShown(), "kept tutorial returns on open")
+Oak.frame:Hide()
+check(not Oak.tutorialState and Oak.db.tutorial, "closing the window keeps the setting")
+Oak.frame:Show()
+Press("off")
+check(Oak.db.tutorial == false and not guide:IsShown(), "tutorial turns off part way")
+Oak.frame:Hide(); Oak.frame:Show()
+check(not guide:IsShown(), "tutorial stays off")
+Oak.ShowOptions()
+local tutorialCheck = drawers.options.checks.tutorial
+check(not tutorialCheck.checked, "options show tutorial off")
+tutorialCheck.scripts.OnClick(tutorialCheck)
+check(Oak.db.tutorial and tutorialCheck.checked, "options turn tutorial back on")
+tutorialCheck.scripts.OnClick(tutorialCheck)
+drawers.options.startTutorial.scripts.OnClick()
+check(guide:IsShown() and not drawers.options:IsShown() and Oak.db.tutorial == false, "options replay without changing the setting")
+Press("groups"); for _ = 1, 5 do Press("next") end; Press("done")
+check(Oak.db.tutorial == false and not guide:IsShown(), "done turns tutorial off")
+Oak.ClearFilters()
+check(not drawers.filters:IsShown() and not drawers.options:IsShown(), "drawers start closed")
+Oak.ShowOptions()
+check(drawers.options:IsShown(), "options drawer opens")
+Oak.InstallAutoOpen = noop
+local autoOpen = drawers.options.checks.autoOpen
+autoOpen.scripts.OnClick(autoOpen)
+check(Oak.db.autoOpen and autoOpen.checked, "auto-open toggles from options")
+drawers.options.scales[1.1].scripts.OnClick()
+check(Oak.db.scale == 1.1 and Oak.frame.scale == 1.1 and drawers.options.scales[1.1].active, "window size applies")
+drawers.options.whisper:SetText("Hello")
+check(Oak.db.customWhisper == "Hello", "whisper message saves as typed")
+drawers.options.whisper:SetText("")
+local swatch = drawers.options.accents.teal
+swatch.scripts.OnClick(swatch)
+check(Oak.db.accent == "teal" and select(2, Oak.Color("accent")) > 0.8, "accent applies to modern look")
+drawers.options.looks.classic.scripts.OnClick()
+check(Oak.db.look == "classic" and drawers.options.looks.classic.active and not drawers.options.looks.modern.active, "classic look selected")
+check(not swatch:IsShown() and select(1, Oak.Color("accent")) == 1, "classic look keeps its own gold")
+check(Oak.frame.category.point[2] == 74, "classic toolbar clears the round logo")
+drawers.options.looks.modern.scripts.OnClick()
+check(swatch:IsShown() and Oak.frame.category.point[2] == 14 and select(2, Oak.Color("accent")) > 0.8, "modern look restores accent")
+Oak.ToggleDrawer("filters")
+check(drawers.filters:IsShown() and not drawers.options:IsShown(), "opening one drawer closes the other")
 Oak.ShowCategoryMenu(Oak.frame)
 check(menuItems.Dungeons~=nil,"native categories available")
 local selectedCategory, selectedActivity, ownSearch
@@ -155,69 +207,36 @@ menuItems["My zone"]()
 check(Oak.filters.myZone and Oak.frame.zone.label.text == "My zone", "my zone selection updates control")
 menuItems["All zones"]()
 check(not Oak.filters.myZone and not Oak.filters.zone, "all zones clears location filter")
-Oak.frame.role.scripts.OnClick(Oak.frame.role)
-check(menuItems["Any role"] and menuItems["Has Tank"] and menuItems["Has Healer"] and menuItems["Has DPS"], "existing roles available in dropdown")
-check(not next(Oak.filters.roles), "need filters default off")
-for _, entry in ipairs({{"Need Tank", "TANK"}, {"Need Healer", "HEALER"}, {"Need DPS", "DAMAGER"}}) do
-    menuItems["Any role"]()
-    Oak.filters.kind = "Player"
-    menuItems[entry[1]]()
-    check(Oak.filters.roles[entry[2] .. "_REMAINING"] and Oak.filters.kind == "Group", "need role switches to groups")
-    check(Oak.frame.role.label.text == entry[1], "active need role shown on dropdown")
-end
-menuItems["Any role"]()
-check(not next(Oak.filters.roles), "any role clears vacancy filter")
-menuItems["Has Tank"]()
-menuItems["Need Healer"]()
-check(Oak.filters.roles.TANK and Oak.filters.roles.HEALER_REMAINING, "checkboxes retain combined selections")
-check(Oak.frame.role.label.text == "Has Tank + Need Healer", "combined filters shown on button")
-menuItems["Has Tank"]()
-check(not Oak.filters.roles.TANK and Oak.filters.roles.HEALER_REMAINING, "checkbox removes only its own condition")
-menuItems["Has Healer"]()
-menuItems["Need Tank"]()
-check(Oak.frame.role.label.text == "3 role filters", "many selections use compact label")
+local roleButtons, hasButtons = Oak.frame.roleButtons, drawers.filters.roles
+check(Oak.frame.roleLabel.text == "I can play", "group role question")
+roleButtons.TANK.scripts.OnClick()
+check(Oak.filters.openRoles.TANK and roleButtons.TANK.active and Oak.frame.clearFilters:IsShown(), "open role toggles on")
+hasButtons.HEALER.scripts.OnClick()
+check(Oak.filters.roles.HEALER and hasButtons.HEALER.active and Oak.frame.filterButton.label.text == "Filters (1)", "existing role counted as filter")
+check(Oak.frame.chips[1].tag.label == "Has Healer" and not Oak.frame.chips[2]:IsShown(), "filter shown as tag")
 Oak.frame.kindButtons.Player.scripts.OnClick()
-check(Oak.frame.role.label.text == "Any role", "players have independent default role")
-menuItems = {}
-Oak.ShowRoleMenu(Oak.frame.role)
-check(menuItems.Tank and menuItems.Healer and menuItems.DPS and not menuItems["Need Tank"], "player menu offers only advertised roles")
-menuItems.DPS()
-check(Oak.filters.playerRoles.DAMAGER and Oak.frame.role.label.text == "DPS" and Oak.filters.kind == "Player", "DPS selection stays in players")
-menuItems.Healer()
-check(Oak.filters.playerRoles.DAMAGER and Oak.filters.playerRoles.HEALER and Oak.frame.role.label.text == "Healer or DPS", "player roles allow multiple selections")
-menuItems.DPS()
-check(not Oak.filters.playerRoles.DAMAGER and Oak.filters.playerRoles.HEALER, "player role toggle retains other selections")
-menuItems.DPS()
+check(Oak.frame.roleLabel.text == "I need a" and not roleButtons.TANK.active, "players have independent roles")
+check(#Oak.GetFilterTags() == 0 and not hasButtons.HEALER.enabled, "group-only filters pause in players view")
+roleButtons.DAMAGER.scripts.OnClick()
+roleButtons.HEALER.scripts.OnClick()
+check(Oak.filters.playerRoles.DAMAGER and Oak.filters.playerRoles.HEALER, "player roles allow multiple selections")
 Oak.frame.kindButtons.Group.scripts.OnClick()
-check(Oak.frame.role.label.text == "3 role filters", "group selections survive player search")
-Oak.frame.kindButtons.Player.scripts.OnClick()
-check(Oak.frame.role.label.text == "Healer or DPS", "player roles survive group search")
-menuItems["Any role"]()
-check(not next(Oak.filters.playerRoles) and next(Oak.filters.roles), "any player role preserves group selections")
-menuItems.Tank()
+check(roleButtons.TANK.active and not roleButtons.DAMAGER.active and hasButtons.HEALER.enabled, "group selections survive player view")
+Oak.frame.chips[1].scripts.OnClick(Oak.frame.chips[1])
+check(not Oak.filters.roles.HEALER and not Oak.frame.chips[1]:IsShown(), "clicking a tag removes its filter")
+local checks_ = drawers.filters.checks
+for _, key in ipairs({ "DRUID", "Leather", "friendly" }) do checks_[key].scripts.OnClick(checks_[key]) end
+check(Oak.filters.classes.DRUID and Oak.filters.armor.Leather and Oak.filters.friendly, "panel checkboxes update filters")
+check(checks_.DRUID.checked and Oak.frame.filterButton.label.text == "Filters (3)", "panel state shown")
+for _, class in ipairs({ "MAGE", "PRIEST", "ROGUE" }) do checks_[class].scripts.OnClick(checks_[class]) end
+local shownTags, lastTag = 0, nil
+for _, chip in ipairs(Oak.frame.chips) do if chip:IsShown() then shownTags, lastTag = shownTags + 1, chip end end
+check(lastTag.tag.label == 7 - shownTags .. " more", "extra tags collapse")
 Oak.frame.clearFilters.scripts.OnClick()
-check(not next(Oak.filters.playerRoles), "clear filters also resets player role")
-check(Oak.filters.kind == "All" and not next(Oak.filters.roles) and Oak.frame.role.label.text == "Any role", "clear filters resets role and group restriction")
-Oak.ShowClassArmor()
-local classPanel = Oak.classArmorPanel
-local druid = classPanel.classChecks.DRUID
-druid:SetChecked(true)
-druid.scripts.OnClick(druid)
-check(Oak.filters.classes.DRUID, "class checkbox updates filter")
-local leather = classPanel.armorChecks.Leather
-leather:SetChecked(true)
-leather.scripts.OnClick(leather)
-check(Oak.filters.armor.Leather, "armor checkbox updates filter")
-wipe(Oak.filters.classes)
-wipe(Oak.filters.armor)
-Oak.Refilter()
-check(not druid:GetChecked() and not leather:GetChecked(), "cleared filters reset visible checkmarks")
-classPanel:Hide()
-Oak.filters.classes.DRUID = true
-Oak.ShowClassArmor()
-check(classPanel == Oak.classArmorPanel and druid:GetChecked(), "reopening reused panel synchronizes filters")
-wipe(Oak.filters.classes)
-classPanel:Hide()
+check(Oak.filters.kind == "All" and not next(Oak.filters.openRoles) and not next(Oak.filters.playerRoles)
+    and not next(Oak.filters.classes) and not next(Oak.filters.armor) and not Oak.filters.friendly, "clear all resets every filter")
+check(not checks_.DRUID.checked and not Oak.frame.clearFilters:IsShown(), "cleared filters reset visible controls")
+Oak.ToggleDrawer("filters")
 Oak.results={}
 for index=1,20 do
     Oak.results[index]={id=index,name="Player"..index,kind="Player",class="DRUID",level=25,
@@ -226,6 +245,35 @@ end
 Oak.Refilter()
 check(Oak.frame.rows[1].fields.name.text=="Player1","row binding")
 check(Oak.frame.rows[1].fields.zone.text == "Ashenvale", "zone column binding")
+check(Oak.frame.status.text == "0 groups, 20 players" and Oak.frame.kindButtons.All.label.text == "All 20", "result totals")
+local row = Oak.frame.rows[1]
+check(row.invite:IsShown() and row.message:IsShown() and not row.whisper:IsShown() and not row.edit:IsShown(), "player row actions")
+check(row.slots[1]:IsShown() and row.slots[2]:IsShown() and not row.slots[3]:IsShown(), "offered roles drawn")
+local invited, whispered
+Oak.Invite = function(id) invited = id; return true end
+Oak.Whisper = function(id) whispered = id end
+row.invite.scripts.OnMouseDown(row.invite)
+row.invite.scripts.OnClick(row.invite)
+check(invited == 1 and Oak.frame.notice.text == "Inviting Player1", "row invite uses that row's listing")
+invited = nil
+row.invite.scripts.OnMouseDown(row.invite)
+row.result = Oak.results[2]
+row.invite.scripts.OnClick(row.invite)
+check(invited == nil, "row that changed mid-click does not act")
+Oak.results[1].kind, Oak.results[1].size = "Group", 3
+Oak.results[1].roles = { TANK = 1, HEALER = 0, DAMAGER = 2 }
+Oak.results[1].memberCounts = { TANK_REMAINING = 0, HEALER_REMAINING = 1, DAMAGER_REMAINING = 1 }
+Oak.results[1].maxPlayers = 5
+Oak.Refilter()
+row = Oak.frame.rows[1]
+check(row.whisper:IsShown() and not row.invite:IsShown() and row.slots[5]:IsShown(), "group row actions and spots")
+check(row.fields.detail.text == "Group, 3 of 5", "group size detail")
+row.whisper.scripts.OnMouseDown(row.whisper)
+row.whisper.scripts.OnClick(row.whisper)
+check(whispered == 1, "row whisper uses that row's listing")
+Oak.results[1].roles = { TANK = 2, HEALER = 5, DAMAGER = 12 }
+Oak.Refilter()
+check(row.roleCounts[3].text == "12" and not row.slots[4]:IsShown(), "raid rows show role totals")
 Oak.ShowZoneMenu(Oak.frame.zone)
 check(menuItems.Ashenvale ~= nil, "zone menu includes loaded locations")
 check(Oak.frame.scroll:IsShown() and Oak.frame.scroll.max==11,"scroll range")
@@ -234,7 +282,6 @@ check(Oak.offset==3,"mouse wheel advances pooled list")
 Oak.frame.search:SetText("nonmatching")
 check(#Oak.visible==0 and Oak.frame.empty:IsShown(),"text filter redraw")
 LFGBrowseFrame.searching=true
-Oak.Render()
 LFGBrowseFrame.CategoryDropdown.GetValue = function() return 2 end
 Oak.Render()
 check(not Oak.frame.category.enabled and Oak.frame.refresh.enabled and Oak.frame.refresh.label.text == "Retry", "search offers immediate retry while locking category")

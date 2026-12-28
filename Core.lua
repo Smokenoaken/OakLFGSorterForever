@@ -69,7 +69,7 @@ function Oak.Search()
     if category <= 0 then return end
     local activities = Oak.GetActivities()
     if #activities == 0 then activities = LFGUtil_GetFilteredActivities(category) end
-    Oak.retryPending, Oak.searchFailed, Oak.selected = true, false, nil
+    Oak.retryPending, Oak.searchFailed, Oak.notice = true, false, nil
     Oak.retryCooldown = C_Timer.NewTimer(2, function()
         Oak.retryCooldown = nil
         Oak.Render()
@@ -81,18 +81,20 @@ end
 function Oak.Refilter(resetScroll)
     wipe(Oak.visible)
     Oak.groupCount, Oak.playerCount = 0, 0
-    local selectedVisible = false
+    Oak.loadedGroups, Oak.loadedPlayers = 0, 0
     for _, result in ipairs(Oak.results) do
+        if not result.hasSelf then
+            if result.kind == "Group" then Oak.loadedGroups = Oak.loadedGroups + 1
+            else Oak.loadedPlayers = Oak.loadedPlayers + 1 end
+        end
         if Oak.Matches(result, Oak.filters) then
             Oak.visible[#Oak.visible + 1] = result
-            if result.id == Oak.selected then selectedVisible = true end
             if not result.hasSelf then
                 if result.kind == "Group" then Oak.groupCount = Oak.groupCount + 1
                 else Oak.playerCount = Oak.playerCount + 1 end
             end
         end
     end
-    if not selectedVisible then Oak.selected = nil end
     Oak.Sort(Oak.visible, Oak.sortKey, Oak.descending)
     if resetScroll ~= false then Oak.offset = 0 end
     Oak.Render()
@@ -136,6 +138,7 @@ end
 function Oak.OnShow()
     for _, event in ipairs(events) do Oak.frame:RegisterEvent(event) end
     Oak.RefreshResults()
+    if Oak.db.tutorial then Oak.StartTutorial() end
 end
 
 function Oak.OnHide()
@@ -145,7 +148,8 @@ function Oak.OnHide()
     Oak.frame:RegisterEvent("LFG_LIST_SEARCH_FAILED")
     Oak.frame.search:ClearFocus()
     GameTooltip:Hide()
-    Oak.selected = nil
+    Oak.notice = nil
+    if Oak.tutorialState then Oak.CloseTutorial() end
 end
 
 function Oak.ResetPosition()
@@ -154,6 +158,8 @@ function Oak.ResetPosition()
         Oak.frame:SetScale(1)
         Oak.frame:ClearAllPoints()
         Oak.frame:SetPoint("CENTER")
+        Oak.ApplyLook()
+        Oak.Render()
     end
 end
 
@@ -185,15 +191,14 @@ function Oak.EnsureUI()
         return false
     end
     Oak.results, Oak.visible = {}, {}
-    Oak.filters = { kind = "All", roles = {}, playerRoles = {}, text = "", friendly = false, classes = {}, armor = {} }
-    Oak.sortKey, Oak.descending, Oak.offset = "name", false, 0
+    Oak.filters = { kind = "All", roles = {}, openRoles = {}, playerRoles = {}, text = "", friendly = false, classes = {}, armor = {} }
+    Oak.sortKey, Oak.descending, Oak.offset = "age", false, 0
     Oak.groupCount, Oak.playerCount = 0, 0
+    Oak.loadedGroups, Oak.loadedPlayers = 0, 0
+    Oak.ApplyLook()
     Oak.BuildUI()
     hooksecurefunc("LFGBrowse_DoSearch", function()
-        if Oak.frame:IsShown() then
-            Oak.selected = nil
-            Oak.Render()
-        end
+        if Oak.frame:IsShown() then Oak.Render() end
     end)
     -- Run after Blizzard updates its search state, regardless of event dispatch order.
     hooksecurefunc(LFGBrowseFrame, "UpdateResults", function()
@@ -238,6 +243,8 @@ loader:SetScript("OnEvent", function(self, _, name)
         Oak.db.scale = math.max(0.8, math.min(1.2, tonumber(Oak.db.scale) or 1))
         if Oak.db.autoOpen == nil then Oak.db.autoOpen = false end
         if Oak.db.customWhisper == nil then Oak.db.customWhisper = "" end
+        if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
+        if Oak.db.tutorial == nil then Oak.db.tutorial = true end
         SLASH_OAKLFGFOREVER1 = "/sorter"
         SLASH_OAKLFGFOREVER2 = "/oaklfgforever"
         SlashCmdList.OAKLFGFOREVER = Slash
