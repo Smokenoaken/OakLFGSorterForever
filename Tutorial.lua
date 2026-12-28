@@ -21,6 +21,11 @@ local pickDungeon = {
     text = "Pick a category, then the dungeons or activities you want. Refresh searches again for new listings.",
     outline = Around(function(frame) return frame.category end, function(frame) return frame.activity end),
 }
+local openOak = {
+    title = "Open Oak from the LFG eye", x = 440, y = -60,
+    text = "Left-click Blizzard's LFG eye, in the game menu or by the minimap, to open Oak. To get Blizzard's finder there instead, turn this off in Options.",
+    outline = Around(function(frame) return frame.options end),
+}
 local listYourself = {
     title = "Let others find you", x = 150, y = -360,
     text = "List yourself so groups and players can contact you too. To narrow the list by zone, class, or armor, open Filters at the top right.",
@@ -50,6 +55,7 @@ Oak.tutorialPaths = {
         { kind = "Group", title = "Ask to join", x = 330, y = -200,
             text = "Click Whisper to message the group's leader. If you saved a whisper message in Options, it is sent right away.",
             outline = actions },
+        openOak,
         listYourself,
     },
     players = {
@@ -63,6 +69,7 @@ Oak.tutorialPaths = {
         { kind = "Player", title = "Invite or whisper", x = 330, y = -200,
             text = "Invite asks the player to join your group. The speech bubble whispers them first. In a group, only the leader or an assistant can invite.",
             outline = actions },
+        openOak,
         listYourself,
     },
 }

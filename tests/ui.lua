@@ -2,7 +2,7 @@ local Oak, checks = {}, 0
 local function check(value, label) assert(value, label); checks = checks + 1 end
 local function noop() end
 local methods = {}
-for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets" }) do methods[key] = noop end
+for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks" }) do methods[key] = noop end
 local function object()
     return setmetatable({ scripts = {}, events = {}, shown = true, text = "", enabled = true }, { __index = methods })
 end
@@ -139,7 +139,7 @@ function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; re
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
 CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","Skin","UI","Listing","Tutorial","Core"}) do
+for _,name in ipairs({"Data","Skin","UI","Listing","Tutorial","Core","MinimapButton"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -175,20 +175,20 @@ local guide = Oak.tutorialPanel
 local function Press(key) guide[key].scripts.OnClick(guide[key]) end
 check(guide:IsShown() and guide.groups:IsShown() and guide.players:IsShown() and not guide.next:IsShown(), "tutorial opens with a choice on first use")
 Press("groups")
-check(guide.count.text == "1 of 6" and Oak.filters.kind == "All", "groups path starts")
+check(guide.count.text == "1 of 7" and Oak.filters.kind == "All", "groups path starts")
 Press("next")
 check(Oak.filters.kind == "Group" and guide.off:IsShown(), "groups path shows the groups tab")
 Oak.ToggleDrawer("filters")
 check(not guide:IsShown() and Oak.tutorialState.step == 2, "tutorial steps aside for a drawer")
 Oak.ToggleDrawer("filters")
-check(guide:IsShown() and guide.count.text == "2 of 6", "tutorial resumes on the same step")
+check(guide:IsShown() and guide.count.text == "2 of 7", "tutorial resumes on the same step")
 Press("back"); Press("back")
 check(guide.groups:IsShown(), "back returns to the choice")
 Press("groups")
-for _ = 1, 5 do Press("next") end
+for _ = 1, 6 do Press("next") end
 check(guide.done:IsShown() and guide.again:IsShown() and guide.other:IsShown() and not guide.next:IsShown(), "last step asks about next time")
 Press("other")
-for _ = 1, 4 do Press("next") end
+for _ = 1, 5 do Press("next") end
 check(Oak.filters.kind == "Player" and guide.done:IsShown() and not guide.other:IsShown(), "players path follows and ends")
 Press("again")
 check(Oak.db.tutorial and not guide:IsShown(), "tutorial can be kept for next time")
@@ -209,7 +209,7 @@ check(Oak.db.tutorial and tutorialCheck.checked, "options turn tutorial back on"
 tutorialCheck.scripts.OnClick(tutorialCheck)
 drawers.options.startTutorial.scripts.OnClick()
 check(guide:IsShown() and not drawers.options:IsShown() and Oak.db.tutorial == false, "options replay without changing the setting")
-Press("groups"); for _ = 1, 5 do Press("next") end; Press("done")
+Press("groups"); for _ = 1, 6 do Press("next") end; Press("done")
 check(Oak.db.tutorial == false and not guide:IsShown(), "done turns tutorial off")
 Oak.ClearFilters()
 check(not drawers.filters:IsShown() and not drawers.options:IsShown(), "drawers start closed")
@@ -362,6 +362,45 @@ check(Oak.db.roleIcons == "blizzard" and drawn.atlas == Oak.roleAtlases.TANK and
 iconStyles.outline.scripts.OnClick(iconStyles.outline)
 check(Oak.db.roleIcons == "outline" and drawn.file == Oak.roleTextures.TANK and iconStyles.outline.active, "outlined role icons redraw at once")
 Oak.ToggleDrawer("options", false)
+-- Blizzard's LFG eye
+Oak.frame:Show()
+QueueStatusButton, LFDMicroButton = object(), object()
+function methods:IsEnabled() return self.enabled end
+function methods:SetPassThroughButtons(...) assert(not combat, "protected in combat"); self.pass = {...} end
+function methods:SetPropagateMouseMotion(value) assert(not combat, "protected in combat"); self.motion = value end
+local function EyeEvent(event) if Oak.eyeEvents.events[event] then Oak.eyeEvents.scripts.OnEvent(Oak.eyeEvents, event) end end
+combat = true
+EyeEvent("PLAYER_ENTERING_WORLD")
+check(not Oak.eyes.menu, "eye waits for combat to end")
+combat = false
+EyeEvent("PLAYER_REGEN_ENABLED")
+local menuEye, listingEye = Oak.eyes.menu, Oak.eyes.listing
+check(Oak.db.openFromEye and menuEye:IsShown() and menuEye.motion and menuEye.pass[1] == "RightButton", "menu eye opens Oak by default and keeps right-click and tooltip")
+check(not listingEye:IsShown(), "minimap eye is Blizzard's without a listing")
+C_LFGList.HasActiveEntryInfo = function() return true end
+EyeEvent("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+check(listingEye:IsShown(), "minimap eye opens Oak while listed")
+QueueStatus_InActiveBattlefield = function() return true end
+EyeEvent("UPDATE_BATTLEFIELD_STATUS")
+check(not listingEye:IsShown(), "minimap eye keeps the battleground scoreboard")
+QueueStatus_InActiveBattlefield = nil
+menuEye.scripts.OnClick(menuEye)
+check(not Oak.frame:IsShown(), "eye closes an open window")
+local listed = Oak.results
+Oak.results = {}
+menuEye.scripts.OnClick(menuEye)
+check(Oak.frame:IsShown(), "eye opens the window")
+Oak.results = listed
+Oak.Refilter()
+LFDMicroButton.enabled = false
+menuEye.scripts.OnClick(menuEye)
+check(Oak.frame:IsShown(), "a disabled menu button does nothing")
+local eyeOption = drawers.options.checks.openFromEye
+eyeOption.scripts.OnClick(eyeOption)
+check(not Oak.db.openFromEye and not menuEye:IsShown() and not listingEye:IsShown(), "option gives the eye back to Blizzard")
+eyeOption.scripts.OnClick(eyeOption)
+C_LFGList.HasActiveEntryInfo = function() return false end
+Oak.UpdateEyes()
 -- Listing panel
 timers = {}
 Oak.char.listing = { activities = {} }

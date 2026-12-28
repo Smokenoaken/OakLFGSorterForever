@@ -33,6 +33,8 @@ one is missing.
 - `/sorter` or `/oaklfgforever`: open or close the window.
 - `/sorter reset`: reset position and scale.
 - Keybindings: under Oak LFG Sorter - Forever, bind Open / Close Sorter.
+- Blizzard's LFG eye: left-click opens Oak, in the game menu or by the minimap while listed.
+  Turn it off in Options. Right-click and the group finder key still go to Blizzard.
 - Minimap button: left-click to toggle, right-click for options, drag to reposition.
 - Choose a category and one or more activities, then browse the results.
 - All / Groups / Players filters share one list. Your listing stays pinned first.

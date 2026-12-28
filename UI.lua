@@ -470,11 +470,11 @@ local function BuildOptions(frame)
 
     -- Everything below the accent row moves up in the classic look, which has no accent choice.
     local lower = CreateFrame("Frame", nil, drawer)
-    lower:SetSize(DRAWER_WIDTH, 290)
+    lower:SetSize(DRAWER_WIDTH, 286)
     Oak.Paint(function()
         local modern = Oak.db.look ~= "classic"
         lower:ClearAllPoints()
-        lower:SetPoint("TOPLEFT", 0, modern and -226 or -164)
+        lower:SetPoint("TOPLEFT", 0, modern and -218 or -164)
         drawer.accentHeading:SetShown(modern)
         for _, swatch in pairs(drawer.accents) do swatch:SetShown(modern) end
     end)
@@ -490,7 +490,7 @@ local function BuildOptions(frame)
         button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 56, -18)
         drawer.scales[value] = button
     end
-    Heading(lower, "Role icons", -60)
+    Heading(lower, "Role icons", -56)
     drawer.roleIcons = {}
     for index, style in ipairs({ "outline", "blizzard" }) do
         local button = Button(lower, style == "blizzard" and "Blizzard" or "Outline", 134, function()
@@ -502,10 +502,10 @@ local function BuildOptions(frame)
             RoleIcon(button, role, 15, style):SetPoint("LEFT", 8 + (position - 1) * 18, 0)
         end
         button.label:SetPoint("LEFT", 62, 0)
-        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 142, -78)
+        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 142, -74)
         drawer.roleIcons[style] = button
     end
-    Heading(lower, "Whisper to", -123)
+    Heading(lower, "Whisper to", -117)
     drawer.whisperTabs, drawer.whisperKind = {}, "Group"
     for index, kind in ipairs({ "Group", "Player" }) do
         local tab = Button(lower, kind .. "s", 86, function()
@@ -513,12 +513,12 @@ local function BuildOptions(frame)
             drawer.whisper:SetText(Oak.db.whispers[kind])
             Oak.Render()
         end, { style = "tab", height = 22, size = 12 })
-        tab:SetPoint("TOPRIGHT", -MARGIN - (2 - index) * 90, -114)
+        tab:SetPoint("TOPRIGHT", -MARGIN - (2 - index) * 90, -108)
         drawer.whisperTabs[kind] = tab
     end
     drawer.whisper = Oak.Input(lower, "Leave blank to type your own", 180)
-    drawer.whisper:SetPoint("TOPLEFT", MARGIN, -141)
-    drawer.whisper:SetPoint("TOPRIGHT", -MARGIN, -141)
+    drawer.whisper:SetPoint("TOPLEFT", MARGIN, -134)
+    drawer.whisper:SetPoint("TOPRIGHT", -MARGIN, -134)
     drawer.whisper:SetText(Oak.db.whispers.Group)
     drawer.whisper.placeholder:SetShown(drawer.whisper:GetText() == "")
     drawer.whisper:SetScript("OnTextChanged", function(self)
@@ -526,15 +526,20 @@ local function BuildOptions(frame)
         self.placeholder:SetShown(self:GetText() == "")
     end)
     local help = Text(lower, 11, "dim")
-    help:SetPoint("TOPLEFT", MARGIN, -173)
+    help:SetPoint("TOPLEFT", MARGIN, -165)
     help:SetWidth(DRAWER_WIDTH - MARGIN * 2)
     help:SetWordWrap(true)
     help:SetText("If filled in, Whisper sends this right away. You can use {role} {activity} {level} {class} {name}.")
+    drawer.checks.openFromEye = Check(lower, "Open Oak from the LFG eye", 276, function() return Oak.db.openFromEye end, function()
+        Oak.db.openFromEye = not Oak.db.openFromEye
+        Oak.UpdateEyes()
+    end)
+    drawer.checks.openFromEye:SetPoint("TOPLEFT", MARGIN, -193)
     drawer.checks.autoOpen = Check(lower, "Open with Blizzard's browser", 276, function() return Oak.db.autoOpen end, function()
         Oak.db.autoOpen = not Oak.db.autoOpen
         Oak.InstallAutoOpen()
     end)
-    drawer.checks.autoOpen:SetPoint("TOPLEFT", MARGIN, -204)
+    drawer.checks.autoOpen:SetPoint("TOPLEFT", MARGIN, -216)
     drawer.checks.levels = Check(lower, "Show activities outside my level", 276, function()
         return GetCVarBool("disableSuggestedLevelActivityFilter")
     end, function()
@@ -542,17 +547,17 @@ local function BuildOptions(frame)
         SetCVar("disableSuggestedLevelActivityFilter", not GetCVarBool("disableSuggestedLevelActivityFilter"))
         Oak.Render()
     end)
-    drawer.checks.levels:SetPoint("TOPLEFT", MARGIN, -230)
+    drawer.checks.levels:SetPoint("TOPLEFT", MARGIN, -239)
     drawer.checks.tutorial = Check(lower, "Show tutorial on open", 170, function() return Oak.db.tutorial end, function()
         Oak.db.tutorial = not Oak.db.tutorial
         if not Oak.db.tutorial then Oak.CloseTutorial() end
     end)
-    drawer.checks.tutorial:SetPoint("TOPLEFT", MARGIN, -256)
+    drawer.checks.tutorial:SetPoint("TOPLEFT", MARGIN, -262)
     drawer.startTutorial = Button(lower, "Start now", 80, function()
         Oak.StartTutorial()
         Oak.Render()
     end, { height = 24 })
-    drawer.startTutorial:SetPoint("TOPRIGHT", -MARGIN, -256)
+    drawer.startTutorial:SetPoint("TOPRIGHT", -MARGIN, -262)
     local reset = Button(drawer, "Reset position", 134, Oak.ResetPosition)
     reset:SetPoint("BOTTOMLEFT", MARGIN, 16)
     local supporters = Button(drawer, "Supporters", 134, Oak.ShowSupporters)

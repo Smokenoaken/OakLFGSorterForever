@@ -311,6 +311,7 @@ loader:SetScript("OnEvent", function(self, _, name)
         Oak.db.customWhisper = nil
         LoadCharacter()
         whispers:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
+        if Oak.db.openFromEye == nil then Oak.db.openFromEye = true end
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
         if Oak.db.roleIcons ~= "blizzard" then Oak.db.roleIcons = "outline" end
         if Oak.db.tutorial == nil then Oak.db.tutorial = true end

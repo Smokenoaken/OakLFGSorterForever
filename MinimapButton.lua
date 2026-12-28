@@ -79,3 +79,54 @@ loader:SetScript("OnEvent", function(self)
     self:UnregisterAllEvents()
     CreateButton()
 end)
+
+-- Blizzard's LFG eye -----------------------------------------------------------------------
+-- A see-through button on top of each eye takes the left click. Blizzard's own buttons stay
+-- untouched, still show their tooltips, and still get right-clicks.
+
+local eyes = {}
+
+local function ListingEyeOpensFinder()
+    if not C_LFGList.HasActiveEntryInfo() then return false end
+    return not (QueueStatus_InActiveBattlefield and QueueStatus_InActiveBattlefield())
+end
+
+function Oak.UpdateEyes()
+    if eyes.menu then eyes.menu:SetShown(Oak.db.openFromEye) end
+    -- In a battleground, or with only a queue running, the eye does other things.
+    if eyes.listing then eyes.listing:SetShown(Oak.db.openFromEye and ListingEyeOpensFinder()) end
+end
+
+local function CoverEye(eye)
+    local cover = CreateFrame("Button", nil, eye)
+    cover:SetAllPoints()
+    cover:SetFrameLevel(eye:GetFrameLevel() + 20)
+    cover:RegisterForClicks("LeftButtonUp")
+    cover:SetPassThroughButtons("RightButton", "MiddleButton", "Button4", "Button5")
+    cover:SetPropagateMouseMotion(true)
+    cover:SetScript("OnClick", function()
+        if not eye:IsEnabled() or KeybindFrames_InQuickKeybindMode and KeybindFrames_InQuickKeybindMode() then return end
+        SlashCmdList.OAKLFGFOREVER("")
+    end)
+    return cover
+end
+
+local eyeEvents = CreateFrame("Frame")
+Oak.eyeEvents, Oak.eyes = eyeEvents, eyes
+eyeEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+eyeEvents:SetScript("OnEvent", function(self, event)
+    if not eyes.ready then
+        -- Mouse pass-through can only be set up outside combat.
+        if InCombatLockdown() then
+            self:RegisterEvent("PLAYER_REGEN_ENABLED")
+            return
+        end
+        eyes.ready = true
+        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        self:RegisterEvent("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+        self:RegisterEvent("UPDATE_BATTLEFIELD_STATUS")
+        if QueueStatusButton then eyes.listing = CoverEye(QueueStatusButton) end
+        if LFDMicroButton then eyes.menu = CoverEye(LFDMicroButton) end
+    end
+    Oak.UpdateEyes()
+end)
