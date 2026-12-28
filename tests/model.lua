@@ -322,20 +322,5 @@ check(LFGBrowseFrame.ActivityDropdown.selectedValues[1] == 7
     and #LFGBrowseFrame.ActivityDropdown.selectedValues == 1, "own listing does not modify native activities")
 completeSearch()
 check(Oak.char.category == 3 and #Oak.char.activities == 2, "last search is saved for this character")
--- Attached quests
-local titles, requests = {}, 0
-C_QuestLog = { GetTitleForQuestID = function(id) return titles[id] end, RequestLoadQuestByID = function() requests = requests + 1 end }
-C_LFGList.GetActivityInfoTable = function() return { name = "Blackfathom Deeps" } end
-info[2].questID = 55
-local questGroup = Oak.ReadResult(2)
-Oak.ReadResult(2)
-check(questGroup.quest == nil and requests == 1, "an unknown quest name is requested once")
-check(not Oak.UpdateQuestTitle(55), "nothing changes until the name arrives")
-titles[55] = "Battle of Hillsbrad"
-Oak.results = { questGroup }
-check(Oak.UpdateQuestTitle(55) and questGroup.quest == "Battle of Hillsbrad" and not Oak.UpdateQuestTitle(55), "a late quest name fills in")
-check(Oak.Matches(questGroup, { kind = "All", roles = {}, text = "hillsbrad" }), "search finds quest names")
-info[2].questID = 0
-check(Oak.ReadResult(2).quest == nil and requests == 1, "listings without a quest stay plain")
 print(string.format("PASS: %d Forever model, action, and lifecycle checks", checks))
 

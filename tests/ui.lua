@@ -519,8 +519,7 @@ local questLog = {
     { questID = 4, title = "Class Quest", level = 30, suggestedGroup = 0 },
 }
 C_QuestLog = { GetNumQuestLogEntries = function() return #questLog, 4 end, GetInfo = function(i) return questLog[i] end,
-    IsComplete = function(id) return id == 2 end, IsOnQuest = function(id) return id <= 4 end,
-    GetTitleForQuestID = function(id) return id == 3 and "Into the Scarlet Monastery" or nil end, RequestLoadQuestByID = noop }
+    IsComplete = function(id) return id == 2 end }
 local places = { [7] = "Scarlet Monastery - Library", [8] = "Scarlet Monastery - Armory", [20] = "Hillsbrad Foothills", [21] = "The Barrens" }
 C_LFGList.GetAvailableCategories = function() return {2, 116} end
 C_LFGList.GetAvailableActivities = function(category) return category == 2 and {7, 8} or {20, 21} end
@@ -546,37 +545,6 @@ LFGListingComment.EditBox.text = "LF2M battle of hillsbrad"
 menuItems["Battle of Hillsbrad (26)"]()
 check(realPanel.message.text == "", "no reminder when the note already names the quest")
 LFGListingComment.EditBox.text = ""
--- The quest goes out with the listing, and comes off if the game refuses it.
-menuItems["Into the Scarlet Monastery (42, group of 5)"]()
-check(realPanel.quest.label.text == "Into the Scarlet Monastery", "attached quest is shown")
-entry = nil
-Click("post")
-check(postedHow == "create" and posted.questID == 3, "quest is attached to the listing")
-Listed("LFG_LIST_ENTRY_CREATION_FAILED")
-check(realPanel.message.text:find("took the quest off", 1, true) and realPanel.post.enabled and realPanel.quest.label.text == "From a quest", "a refused quest comes off")
-Click("post")
-check(posted.questID == nil and #posted.activityIDs == 2, "the next click posts a plain listing")
-Listed("LFG_LIST_ENTRY_CREATION_FAILED")
-check(realPanel.message.text:find("couldn't post your listing", 1, true), "a plain refusal keeps its own message")
-menuItems["Into the Scarlet Monastery (42, group of 5)"]()
-Click("post")
-RunTimers()
-check(not Oak.listingQuest and realPanel.message.text:find("took the quest off", 1, true), "no answer takes the quest off too")
-menuItems["Into the Scarlet Monastery (42, group of 5)"]()
-Click("post")
-entry = { activityIDs = {7, 8}, questID = 3, generalPlaystyle = 2 }
-Listed("LFG_LIST_ACTIVE_ENTRY_UPDATE", true)
-check(realPanel.message.text:find("Quest attached: Into the Scarlet Monastery", 1, true) and realPanel.quest.label.text == "Into the Scarlet Monastery", "an accepted quest is confirmed")
-Click("post")
-check(postedHow == "update" and posted.questID == 3, "updating keeps the quest")
-entry = { activityIDs = {7, 8}, generalPlaystyle = 2 }
-Listed("LFG_LIST_ACTIVE_ENTRY_UPDATE")
-check(realPanel.message.text:find("left the quest off", 1, true) and not Oak.listingQuest, "a quest the game dropped is reported")
-menuItems["Into the Scarlet Monastery (42, group of 5)"]()
-realPanel.quest.scripts.OnClick(realPanel.quest)
-menuItems["Take off Into the Scarlet Monastery"]()
-check(realPanel.quest.label.text == "From a quest", "quest can be taken off")
-entry = nil
 listed, Oak.results = Oak.results, {}
 Oak.frame:Hide()
 local questItems, questMenu = {}, questMenus.MENU_QUEST_MAP_LOG_TITLE

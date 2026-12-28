@@ -7,7 +7,7 @@ local events = {
     "LFG_LIST_AVAILABILITY_UPDATE", "GROUP_ROSTER_UPDATE",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "ENCOUNTER_START", "ENCOUNTER_END",
-    "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "QUEST_DATA_LOAD_RESULT",
+    "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
 }
 
 -- Read native selections until Oak has its own; never write Blizzard's controls.
@@ -128,13 +128,6 @@ end
 function Oak.OnEvent(_, event, id)
     if event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
         if Oak.filters.myZone then Oak.Refilter() end
-        return
-    end
-    if event == "QUEST_DATA_LOAD_RESULT" then
-        -- It can arrive while the listing that needs the name is still being read.
-        C_Timer.After(0, function()
-            if Oak.UpdateQuestTitle(id) then Oak.Refilter(false) end
-        end)
         return
     end
     if event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" or event == "LFG_LIST_SEARCH_FAILED" then
