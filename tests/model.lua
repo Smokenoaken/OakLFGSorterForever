@@ -31,6 +31,9 @@ end
 ChatFrameUtil = { SendTell = function(name) whispered = name end }
 wipe = function(t) for k in pairs(t) do t[k] = nil end end
 SlashCmdList = {}
+time = function() return 10000 end
+UnitLevel = function() return 60 end
+UnitClass = function() return "Druid", "DRUID" end
 local loader
 CreateFrame = function()
     local frame = { events = {} }
@@ -177,9 +180,36 @@ check(whispered == nil, "revalidate target at click")
 info[2].isDelisted = false
 local sent
 C_ChatInfo = { SendChatMessage = function(text, _, _, name) sent = text .. ">" .. name end }
-Oak.db.customWhisper = "LFG"
+Oak.db.whispers.Group = "LFG"
 check(Oak.Whisper(2) and sent == "LFG>Group", "saved message is sent and reported")
-Oak.db.customWhisper, C_ChatInfo = "", nil
+Oak.filters = { openRoles = {}, playerRoles = {} }
+Oak.activities = {8}
+Oak.GetMyRoles = function() return { TANK = true, HEALER = true } end
+info[2].activityIDs = {7, 8}
+local activityInfo = C_LFGList.GetActivityInfoTable
+C_LFGList.GetActivityInfoTable = function(id) return { name = id == 8 and "Stockade" or "Blackfathom Deeps" } end
+counts[2].HEALER_REMAINING, counts[2].TANK_REMAINING = 1, 0
+Oak.db.whispers.Group = "Hi {name}, {level} {class} {role} for {activity} {other}"
+Oak.Whisper(2)
+check(sent == "Hi Group, 60 Druid healer for Stockade {other}>Group", "joining message names the open role and chosen activity")
+Oak.filters.openRoles = { TANK = true }
+Oak.Whisper(2)
+check(sent:find("Druid tank for", 1, true), "picked role is used even if the group reports no opening")
+Oak.db.whispers.Player = "Need {role} for {activity}?"
+Oak.Whisper(1)
+check(sent == "Need tank/healer for Blackfathom Deeps?>Solo", "recruiting message has its own text and offered roles")
+Oak.filters.playerRoles = { HEALER = true, DAMAGER = true }
+Oak.Whisper(1)
+check(sent == "Need healer for Blackfathom Deeps?>Solo", "recruiting message asks for the role you picked")
+check(Oak.CutText("abcd\195\169", 5) == "abcd" and Oak.CutText("abcd\195\169", 6) == "abcd\195\169", "long messages keep characters whole")
+C_LFGList.GetActivityInfoTable = activityInfo
+info[2].activityIDs, Oak.activities = {7}, nil
+Oak.db.whispers, C_ChatInfo = { Group = "", Player = "" }, nil
+Oak.MarkContact("Solo", "Invited")
+check(Oak.GetContact("Solo").how == "Invited" and not Oak.GetContact("Group"), "contacted player is marked")
+time = function() return 10000 + 7200 end
+Oak.PruneContacts()
+check(not Oak.GetContact("Solo") and next(Oak.char.contacts) == nil, "contact marks expire")
 Oak.Render = function() end
 Oak.results, Oak.visible = {}, {}
 Oak.filters = { kind = "All", roles = {}, text = "", friendly = false }
@@ -213,6 +243,7 @@ Oak.frame = {
     search = { ClearFocus = function() focusCleared = true end },
 }
 GameTooltip = { Hide = function() end }
+Oak.LayoutFilters = function() end
 Oak.db.tutorial = false
 Oak.OnShow()
 check(registered.LFG_LIST_SEARCH_RESULT_UPDATED and registered.PLAYER_REGEN_ENABLED, "events active while shown")
@@ -289,5 +320,6 @@ check(lastCategory == 3 and #lastActivities == 2, "own listing searches its firs
 check(LFGBrowseFrame.ActivityDropdown.selectedValues[1] == 7
     and #LFGBrowseFrame.ActivityDropdown.selectedValues == 1, "own listing does not modify native activities")
 completeSearch()
+check(Oak.char.category == 3 and #Oak.char.activities == 2, "last search is saved for this character")
 print(string.format("PASS: %d Forever model, action, and lifecycle checks", checks))
 

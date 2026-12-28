@@ -1,2 +1,6 @@
-- New outlined role icons. Switch back to Blizzard's icons in Options.
-- The sorter now opens in combat. Inviting and Blizzard's finder wait until combat ends.
+- List yourself or your group from Oak: post, update, and remove a listing without opening Blizzard's window.
+- Save listings you post often and pick them again later. WoW doesn't let addons fill in the note, so Oak reminds you what it said.
+- Your filters, category, activities, and sorting are remembered for each character.
+- Rows you've whispered or invited fade and get a check for two hours.
+- Separate whisper messages for groups and players, with {role}, {activity}, {level}, {class}, and {name} filled in.
+- Filters can stay open beside the window. Turn it on in the Filters panel.

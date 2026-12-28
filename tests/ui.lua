@@ -2,7 +2,7 @@ local Oak, checks = {}, 0
 local function check(value, label) assert(value, label); checks = checks + 1 end
 local function noop() end
 local methods = {}
-for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel" }) do methods[key] = noop end
+for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets" }) do methods[key] = noop end
 local function object()
     return setmetatable({ scripts = {}, events = {}, shown = true, text = "", enabled = true }, { __index = methods })
 end
@@ -11,6 +11,10 @@ function methods:GetStringWidth() return #self.text * 6 end
 function methods:SetPoint(...) self.point = {...} end
 function methods:GetPoint() return unpack(self.point or {"CENTER", UIParent, "CENTER", 0, 0}) end
 function methods:SetSize(w,h) self.width,self.height=w,h end
+function methods:GetWidth() return self.width or 0 end
+function methods:SetParent(p) self.parent=p end
+function methods:GetParent() return self.parent end
+function methods:IsVisible() return self.shown end
 function methods:SetWidth(w) self.width=w end
 function methods:SetHeight(h) self.height=h end
 function methods:GetHeight() return self.height or 0 end
@@ -53,14 +57,14 @@ function methods:SetValue(value)
     self.value=value
     if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self,value) end
 end
-local loader, preloader
+local loader, preloader, whispers
 CreateFrame=function(kind,name,parent,template)
     local frame=object()
     if template=="PortraitFrameTemplate" then
         frame.CloseButton,frame.TitleText,frame.Bg,frame.Inset,frame.TopTileStreaks=object(),object(),object(),object(),object()
         frame.PortraitContainer={portrait=object()}
     end
-    if not loader then loader=frame elseif not preloader then preloader=frame end
+    if not loader then loader=frame elseif not preloader then preloader=frame elseif not whispers then whispers=frame end
     return frame
 end
 UIParent=object()
@@ -95,7 +99,29 @@ LFGBrowseFrame.CategoryDropdown={GetValue=function() return 0 end}
 LFGBrowseFrame.ActivityDropdown={selectedValues={}}
 LFGBrowseFrame.UpdateResults=noop
 LFGBrowse_DoSearch=noop
+LFGListingFrame=object()
+LFGListingFrame.shown=false
+local noteHome=object()
+LFGListingComment=object()
+LFGListingComment.parent, LFGListingComment.width, LFGListingComment.height = noteHome, 394, 47
+LFGListingComment:SetPoint("BOTTOM", noteHome, "BOTTOM", 0, 55)
+LFGListingComment.EditBox=object()
+LFGListingComment.EditBox.width=376
+LFGListingComment.EditBox.SetText=function() error("addons cannot write the note") end
 GameTooltip={Hide=noop}
+time=function() return 5000 end
+local inGroup, isLeader = false, false
+IsInGroup=function() return inGroup end
+UnitIsGroupLeader=function() return isLeader end
+GetNumGroupMembers=function() return 3 end
+UnitGroupRolesAssigned=function() return "HEALER" end
+UnitLevel=function() return 60 end
+UnitClass=function() return "Druid","DRUID" end
+Enum={}
+GetGeneralPlaystyleString=function(style) return "Style"..style end
+local myRoles={tank=false,healer=false,dps=false}
+C_LFGListRoles={GetRoles=function() return myRoles end,SetRoles=function(roles) myRoles=roles; return true end}
+C_LFGList.IsPlayerAuthenticatedForLFG=function() return true end
 hooksecurefunc=function(target,key,callback)
     if type(target)=="string" then callback=key; key=target; target=_G end
     local old=target[key]
@@ -111,7 +137,7 @@ function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; re
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
 CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","Skin","UI","Tutorial","Core"}) do
+for _,name in ipairs({"Data","Skin","UI","Listing","Tutorial","Core"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -134,7 +160,7 @@ Oak.frame = nil
 combat = true
 SlashCmdList.OAKLFGFOREVER("")
 check(Oak.frame and Oak.frame:IsShown(),"slash builds and opens UI in combat")
-check(not Oak.frame.native.enabled and not Oak.frame.list.enabled, "Blizzard's finder is off in combat")
+check(not Oak.frame.native.enabled and Oak.frame.list.enabled, "Blizzard's finder is off in combat, Oak's listing panel is not")
 combat = false
 Oak.OnEvent(nil, "PLAYER_REGEN_ENABLED")
 check(Oak.frame.native.enabled and Oak.frame.list.enabled and Oak.frame.notice.text == "", "Blizzard's finder is back after combat")
@@ -194,8 +220,13 @@ check(Oak.db.autoOpen and autoOpen.checked, "auto-open toggles from options")
 drawers.options.scales[1.1].scripts.OnClick()
 check(Oak.db.scale == 1.1 and Oak.frame.scale == 1.1 and drawers.options.scales[1.1].active, "window size applies")
 drawers.options.whisper:SetText("Hello")
-check(Oak.db.customWhisper == "Hello", "whisper message saves as typed")
-drawers.options.whisper:SetText("")
+check(Oak.db.whispers.Group == "Hello", "whisper message saves as typed")
+drawers.options.whisperTabs.Player.scripts.OnClick()
+check(drawers.options.whisper.text == "" and Oak.db.whispers.Group == "Hello" and drawers.options.whisperTabs.Player.active, "recruiting message is separate")
+drawers.options.whisper:SetText("Join us")
+drawers.options.whisperTabs.Group.scripts.OnClick()
+check(drawers.options.whisper.text == "Hello" and Oak.db.whispers.Player == "Join us", "switching keeps both messages")
+Oak.db.whispers = { Group = "", Player = "" }
 local swatch = drawers.options.accents.teal
 swatch.scripts.OnClick(swatch)
 check(Oak.db.accent == "teal" and select(2, Oak.Color("accent")) > 0.8, "accent applies to modern look")
@@ -207,6 +238,23 @@ drawers.options.looks.modern.scripts.OnClick()
 check(swatch:IsShown() and Oak.frame.category.point[2] == 14 and select(2, Oak.Color("accent")) > 0.8, "modern look restores accent")
 Oak.ToggleDrawer("filters")
 check(drawers.filters:IsShown() and not drawers.options:IsShown(), "opening one drawer closes the other")
+local dock = drawers.filters.checks.dock
+dock.scripts.OnClick(dock)
+check(Oak.db.dockFilters and drawers.filters.point[3] == "BOTTOMRIGHT" and not drawers.filters.done:IsShown(), "filters dock beside the window")
+Oak.ToggleDrawer("options", true)
+check(drawers.filters:IsShown() and drawers.options:IsShown(), "docked filters stay open next to a drawer")
+Oak.ToggleDrawer("options", false)
+Oak.StartTutorial()
+check(guide:IsShown() and drawers.filters:IsShown(), "docked filters do not hide the tutorial")
+Oak.CloseTutorial()
+Oak.ToggleDrawer("filters")
+Oak.frame:Hide(); Oak.frame:Show()
+check(not drawers.filters:IsShown(), "closed docked filters stay closed")
+Oak.ToggleDrawer("filters")
+Oak.frame:Hide(); Oak.frame:Show()
+check(drawers.filters:IsShown(), "docked filters open with the window")
+dock.scripts.OnClick(dock)
+check(not Oak.db.dockFilters and drawers.filters.point[1] == "BOTTOMRIGHT" and not drawers.filters.point[2], "filters return over the window")
 Oak.ShowCategoryMenu(Oak.frame)
 check(menuItems.Dungeons~=nil,"native categories available")
 local selectedCategory, selectedActivity, ownSearch
@@ -280,6 +328,7 @@ Oak.Whisper = function(id) whispered = id end
 row.invite.scripts.OnMouseDown(row.invite)
 row.invite.scripts.OnClick(row.invite)
 check(invited == 1 and Oak.frame.notice.text == "Inviting Player1", "row invite uses that row's listing")
+check(Oak.GetContact("Player1").how == "Invited" and row.contacted:IsShown() and not Oak.frame.rows[2].contacted:IsShown(), "invited player is marked")
 invited = nil
 row.invite.scripts.OnMouseDown(row.invite)
 row.result = Oak.results[2]
@@ -296,6 +345,10 @@ check(row.fields.detail.text == "Group, 3 of 5", "group size detail")
 row.whisper.scripts.OnMouseDown(row.whisper)
 row.whisper.scripts.OnClick(row.whisper)
 check(whispered == 1, "row whisper uses that row's listing")
+whispers.scripts.OnEvent(whispers, "CHAT_MSG_WHISPER_INFORM", "hi", "Player3-Realm")
+check(Oak.GetContact("Player3").how == "Whispered" and Oak.frame.rows[3].contacted:IsShown(), "sent whispers mark the listing")
+whispers.scripts.OnEvent(whispers, "CHAT_MSG_WHISPER_INFORM", "hi", "Friend")
+check(not Oak.GetContact("Friend"), "whispers to others are not recorded")
 local drawn, slot = {}, row.slots[1]
 slot.SetTexture = function(_, file) drawn.file, drawn.atlas = file, nil end
 slot.SetAtlas = function(_, atlas) drawn.atlas, drawn.file = atlas, nil end
@@ -307,6 +360,89 @@ check(Oak.db.roleIcons == "blizzard" and drawn.atlas == Oak.roleAtlases.TANK and
 iconStyles.outline.scripts.OnClick(iconStyles.outline)
 check(Oak.db.roleIcons == "outline" and drawn.file == Oak.roleTextures.TANK and iconStyles.outline.active, "outlined role icons redraw at once")
 Oak.ToggleDrawer("options", false)
+-- Listing panel
+timers = {}
+Oak.char.listing = { activities = {} }
+local realPanel = drawers.listing
+local function Listed(event, ...) realPanel.events.scripts.OnEvent(realPanel.events, event, ...) end
+local function Click(control) realPanel[control].scripts.OnClick(realPanel[control]) end
+local entry, posted, postedHow
+C_LFGList.HasActiveEntryInfo = function() return entry ~= nil end
+C_LFGList.GetActiveEntryInfo = function() return entry end
+C_LFGList.CopyActiveEntryInfoToCreationFields = noop
+C_LFGList.CreateListing = function(data) posted, postedHow = data, "create"; return true end
+C_LFGList.UpdateListing = function(data) posted, postedHow = data, "update"; return true end
+C_LFGList.RemoveListing = function() postedHow = "remove" end
+C_LFGList.GetActivityInfoTable = function() return { name = "Blackfathom Deeps", categoryID = 2, maxNumPlayers = 5 } end
+LFGUtil_GetFilteredActivities = function() return {7, 8} end
+Oak.category, Oak.activities = 2, {7}
+Oak.frame.list.scripts.OnClick()
+check(realPanel:IsShown() and LFGListingComment.parent == realPanel.note and not realPanel.noteHelp:IsShown(), "panel borrows Blizzard's note box")
+check(Oak.char.listing.category == 2 and realPanel.activity.label.text == "Blackfathom Deeps", "panel starts from the current search")
+check(realPanel.message.text == "Pick a playstyle." and not realPanel.post.enabled, "missing choice is explained")
+realPanel.playstyle.scripts.OnClick(realPanel.playstyle)
+menuItems.Style2()
+check(realPanel.message.text == "Pick at least one role.", "role is required alone")
+realPanel.roles.TANK.scripts.OnClick()
+check(myRoles.tank and realPanel.roles.TANK.active and realPanel.post.enabled and realPanel.message.text == "", "ready to post")
+combat = true
+Oak.Render()
+check(not realPanel.post.enabled and realPanel.message.text:find("combat ends", 1, true), "no posting in combat")
+combat = false
+Oak.Render()
+Click("post")
+check(postedHow == "create" and posted.activityIDs[1] == 7 and posted.generalPlaystyle == 2 and #posted.activityIDs == 1, "listing is posted")
+posted = nil
+Click("post")
+check(posted == nil and not realPanel.post.enabled, "one attempt at a time")
+Listed("ADDON_ACTION_BLOCKED", "SomeoneElse", "X()")
+check(Oak.listingAttempt, "other addons' blocks are ignored")
+Listed("ADDON_ACTION_BLOCKED", "OakLFGSorterForever", "CreateListing()")
+check(not Oak.listingAttempt and realPanel.message.text:find("CreateListing", 1, true) and realPanel.post.enabled, "a blocked post is explained")
+Click("post")
+RunTimers()
+check(realPanel.message.text:find("didn't answer", 1, true), "silence is reported")
+Click("post")
+entry = { activityIDs = {7, 8}, newPlayerFriendly = true, voiceMode = 0, generalPlaystyle = 3 }
+Listed("LFG_LIST_ACTIVE_ENTRY_UPDATE", true)
+check(realPanel.message.text == "Your listing is posted." and realPanel.remove:IsShown() and realPanel.post.label.text == "Update", "posted listing can be edited")
+check(Oak.char.listing.playstyle == 3 and Oak.char.listing.friendly and #Oak.activities == 2, "form and search follow the posted listing")
+RunTimers()
+check(realPanel.message.text == "Your listing is posted.", "answered attempts do not time out")
+Click("post")
+check(postedHow == "update", "active listing is updated")
+Listed("LFG_LIST_ACTIVE_ENTRY_UPDATE", false)
+check(realPanel.message.text == "Your listing is updated.", "update is confirmed")
+Click("remove")
+entry = nil
+Listed("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+check(postedHow == "remove" and realPanel.message.text == "Your listing is removed." and not realPanel.remove:IsShown(), "listing is removed")
+inGroup = true
+Oak.Render()
+check(realPanel.message.text ~= "" and Oak.GetListingProblem():find("group leader", 1, true) and not realPanel.post.enabled, "only the leader posts for a group")
+isLeader = true
+Oak.Render()
+check(realPanel.post.enabled and realPanel.roles.HEALER.active and realPanel.title.text == "List your group", "leader lists the group")
+inGroup, isLeader = false, false
+LFGListingComment.EditBox.text = "LF tank, chill run"
+Oak.SaveListing()
+Oak.SaveListing()
+check(#Oak.char.savedListings == 1 and Oak.char.savedListings[1].label == "2 activities: LF tank, chill run", "saving twice keeps one copy")
+Oak.char.listing.activities, Oak.char.listing.playstyle = {}, nil
+LFGListingComment.EditBox.text = ""
+realPanel.saved.scripts.OnClick(realPanel.saved)
+Oak.UseSavedListing(Oak.char.savedListings[1])
+check(#Oak.char.listing.activities == 2 and Oak.char.listing.playstyle == 3 and realPanel.message.text:find("LF tank, chill run", 1, true), "saved listing returns with a reminder of its note")
+LFGListingFrame:Show()
+check(LFGListingComment.parent == noteHome and LFGListingComment.width == 394 and LFGListingComment.EditBox.width == 376
+    and LFGListingComment.point[1] == "BOTTOM" and LFGListingComment.point[5] == 55 and realPanel.noteHelp:IsShown(), "Blizzard's window gets its note box back")
+LFGListingFrame:Hide()
+check(LFGListingComment.parent == realPanel.note, "note box returns when Blizzard's window closes")
+Oak.ToggleDrawer("listing", false)
+check(LFGListingComment.parent == noteHome, "closing the panel returns the note box")
+LFGUtil_GetFilteredActivities = function() return {7} end
+C_LFGList.GetActivityInfoTable = function() return { name = "Blackfathom Deeps" } end
+Oak.category, Oak.activities = nil, nil
 local reads, ReadResult = 0, Oak.ReadResult
 Oak.ReadResult = function(id) reads = reads + 1; return ReadResult(id) end
 locked = true
@@ -351,5 +487,17 @@ check(Oak.frame.status.text:find("Search failed",1,true),"search failure state")
 SlashCmdList.OAKLFGFOREVER("")
 check(not Oak.frame:IsShown() and Oak.frame.events.LFG_LIST_SEARCH_RESULTS_RECEIVED
     and not Oak.frame.events.GROUP_ROSTER_UPDATE,"slash closes but retains search completion events")
+Oak.char.sortKey, Oak.char.category, Oak.char.activities = "zone", 2, {7}
+Oak.char.filters.openRoles.TANK, Oak.char.filters.text = true, "old"
+Oak.frame, Oak.resumed, LFGBrowseFrame.searching = nil, nil, false
+local resumed
+C_Timer.NewTimer = noop
+C_LFGList.Search = function(category, _, _, _, _, _, activities) resumed = category .. ":" .. activities[1] end
+SlashCmdList.OAKLFGFOREVER("")
+check(Oak.sortKey == "zone" and Oak.filters.openRoles.TANK and Oak.filters.text == "" and Oak.frame.roleButtons.TANK.active, "filters and sorting return, search text does not")
+check(resumed == "2:7", "last search runs on first open")
+resumed = nil
+SlashCmdList.OAKLFGFOREVER(""); SlashCmdList.OAKLFGFOREVER("")
+check(resumed == nil, "later opens do not search again")
 print(string.format("PASS: %d UI startup, menu, scrolling, and state checks (mock frames)",checks))
 

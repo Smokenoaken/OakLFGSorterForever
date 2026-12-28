@@ -161,12 +161,18 @@ end
 function Oak.SyncTutorial()
     if not Oak.tutorialPanel then return end
     local drawers = Oak.frame.drawers
-    Oak.tutorialPanel:SetShown(Oak.tutorialState ~= nil and not drawers.filters:IsShown() and not drawers.options:IsShown())
+    local covered = false
+    for name, drawer in pairs(drawers) do
+        if drawer:IsShown() and not (name == "filters" and Oak.db.dockFilters) then covered = true end
+    end
+    Oak.tutorialPanel:SetShown(Oak.tutorialState ~= nil and not covered)
 end
 
 function Oak.StartTutorial()
     if not Oak.tutorialPanel then BuildPanel() end
-    for _, drawer in pairs(Oak.frame.drawers) do drawer:Hide() end
+    for name, drawer in pairs(Oak.frame.drawers) do
+        if name ~= "filters" or not Oak.db.dockFilters then drawer:Hide() end
+    end
     Oak.tutorialState = { path = "welcome", step = 1, seen = {} }
     ShowStep()
     Oak.SyncTutorial()

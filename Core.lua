@@ -68,9 +68,11 @@ function Oak.Search()
     if Oak.retryCooldown or Oak.ListingsLocked() then return end
     local category = Oak.GetCategory()
     if category <= 0 then return end
-    local activities = Oak.GetActivities()
+    local activities, chosen = Oak.GetActivities(), {}
+    for index, id in ipairs(activities) do chosen[index] = id end
     if #activities == 0 then activities = LFGUtil_GetFilteredActivities(category) end
     Oak.retryPending, Oak.searchFailed, Oak.notice = true, false, nil
+    Oak.char.category, Oak.char.activities = category, chosen
     Oak.retryCooldown = C_Timer.NewTimer(2, function()
         Oak.retryCooldown = nil
         Oak.Render()
@@ -79,7 +81,16 @@ function Oak.Search()
     Oak.Render()
 end
 
+-- The first time the window opens, run the search from last time. Searching needs a click
+-- or key press, so this is only called from the slash command, keybinding, and minimap button.
+function Oak.ResumeSearch()
+    if Oak.resumed or not Oak.char.category or Oak.IsSearching() or Oak.ListingsLocked() then return end
+    Oak.resumed = true
+    if #LFGUtil_GetFilteredActivities(Oak.GetCategory()) > 0 then Oak.Search() end
+end
+
 function Oak.Refilter(resetScroll)
+    Oak.char.sortKey, Oak.char.descending = Oak.sortKey, Oak.descending
     wipe(Oak.visible)
     Oak.groupCount, Oak.playerCount = 0, 0
     Oak.loadedGroups, Oak.loadedPlayers = 0, 0
@@ -149,6 +160,7 @@ end
 
 function Oak.OnShow()
     for _, event in ipairs(events) do Oak.frame:RegisterEvent(event) end
+    Oak.LayoutFilters()
     Oak.RefreshResults()
     if Oak.db.tutorial then Oak.StartTutorial() end
 end
@@ -209,8 +221,11 @@ function Oak.EnsureUI()
         return false
     end
     Oak.results, Oak.visible = {}, {}
-    Oak.filters = { kind = "All", roles = {}, openRoles = {}, playerRoles = {}, text = "", friendly = false, classes = {}, armor = {} }
-    Oak.sortKey, Oak.descending, Oak.offset = "age", false, 0
+    -- Filters are the saved table itself, so every change is remembered. Search text is not kept.
+    Oak.filters = Oak.char.filters
+    Oak.filters.text = ""
+    Oak.sortKey, Oak.descending, Oak.offset = Oak.char.sortKey or "age", Oak.char.descending or false, 0
+    Oak.category, Oak.activities = Oak.char.category, Oak.char.activities
     Oak.groupCount, Oak.playerCount = 0, 0
     Oak.loadedGroups, Oak.loadedPlayers = 0, 0
     Oak.ApplyLook()
@@ -249,11 +264,41 @@ end
 local function Slash(message)
     if message == "reset" then Oak.ResetPosition(); return end
     if Oak.frame and Oak.frame:IsShown() then Oak.frame:Hide(); return end
-    if Oak.EnsureUI() then Oak.frame:Show() end
+    if Oak.EnsureUI() then
+        Oak.frame:Show()
+        Oak.ResumeSearch()
+    end
+end
+
+local function LoadCharacter()
+    OakLFGSorterForeverCharDB = OakLFGSorterForeverCharDB or {}
+    local char = OakLFGSorterForeverCharDB
+    Oak.char = char
+    for _, key in ipairs({ "filters", "contacts", "listing", "savedListings" }) do char[key] = char[key] or {} end
+    char.filters.kind = char.filters.kind or "All"
+    for _, key in ipairs({ "roles", "openRoles", "playerRoles", "classes", "armor" }) do
+        char.filters[key] = char.filters[key] or {}
+    end
+    char.listing.activities = char.listing.activities or {}
+    Oak.PruneContacts()
+end
+
+-- Fires for every whisper you send, including ones you finish typing in chat.
+local function OnWhisperSent(_, _, _, name)
+    if Oak.ListingsLocked() or not Oak.results or not name then return end
+    for _, result in ipairs(Oak.results) do
+        if Oak.ShortName(result.name) == Oak.ShortName(name) then
+            Oak.MarkContact(result.name, "Whispered")
+            Oak.Render()
+            return
+        end
+    end
 end
 
 local loader = CreateFrame("Frame")
 preloader = CreateFrame("Frame")
+local whispers = CreateFrame("Frame")
+whispers:SetScript("OnEvent", OnWhisperSent)
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, _, name)
     if name == addonName then
@@ -261,7 +306,11 @@ loader:SetScript("OnEvent", function(self, _, name)
         Oak.db = OakLFGSorterForeverDB
         Oak.db.scale = math.max(0.8, math.min(1.2, tonumber(Oak.db.scale) or 1))
         if Oak.db.autoOpen == nil then Oak.db.autoOpen = false end
-        if Oak.db.customWhisper == nil then Oak.db.customWhisper = "" end
+        -- Earlier versions had one message for both kinds of listing.
+        Oak.db.whispers = Oak.db.whispers or { Group = Oak.db.customWhisper or "", Player = Oak.db.customWhisper or "" }
+        Oak.db.customWhisper = nil
+        LoadCharacter()
+        whispers:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
         if Oak.db.roleIcons ~= "blizzard" then Oak.db.roleIcons = "outline" end
         if Oak.db.tutorial == nil then Oak.db.tutorial = true end
