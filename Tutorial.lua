@@ -1,5 +1,5 @@
 local _, Oak = ...
-local WIDTH, HEIGHT = 330, 190
+local WIDTH, HEIGHT = 330, 204
 
 -- Each step outlines a part of the window. `kind` switches the list to the tab being
 -- explained. The tutorial never searches, whispers, or invites by itself.
@@ -36,12 +36,12 @@ local narrow = {
     outline = Around(function(frame) return frame.filterButton end),
 }
 local listYourself = {
-    shared = true, title = "Let others find you", x = 150, y = -350,
+    shared = true, title = "Let others find you", x = 150, y = -336,
     text = "List yourself or your group here. The roles in that panel are your own, so in a group you have just one. For a quest, right-click it in your quest log and pick List in OAK.",
     outline = listButton,
 }
 local writeNote = {
-    shared = true, title = "Type your own note", x = 150, y = -350,
+    shared = true, title = "Type your own note", x = 150, y = -336,
     text = "Say what you need in the note, such as the quest's name. You have to type it, because WoW doesn't let addons fill it in and blocks pasting there.",
     outline = listButton,
 }
@@ -65,7 +65,7 @@ Oak.tutorialPaths = {
             text = "Colored icons are players already in the group. Faded icons are spots it still needs. Point at a row to see who is in it.",
             outline = RolesColumn },
         { kind = "Group", title = "Ask to join", x = 330, y = -200,
-            text = "Whisper messages the group's leader. If you save a message in Options, it sends as soon as you click. Otherwise you type your own.",
+            text = "Whisper messages the group's leader. If you save a message in Options, it sends as soon as you click. Otherwise you type your own. Dimmed rows with a check are people you contacted in the last two hours.",
             outline = Actions },
         narrow, listYourself, writeNote, openOak,
     },
@@ -75,7 +75,7 @@ Oak.tutorialPaths = {
             text = "The Players tab shows people on their own. Pick the roles your group is missing to see only players who offer one of them.",
             outline = Around(function(frame) return frame.kindButtons.Player end, lastRole) },
         { kind = "Player", title = "Invite or whisper", x = 330, y = -200,
-            text = "Invite asks them to join. In a group, only the leader or an assistant can. The speech bubble whispers them, and a message saved in Options sends right away.",
+            text = "Invite asks them to join. In a group, only the leader or an assistant can. The speech bubble whispers them, and a message saved in Options sends right away. Dimmed rows with a check are people you contacted in the last two hours.",
             outline = Actions },
         narrow, listYourself, writeNote, openOak,
     },
