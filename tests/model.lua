@@ -32,6 +32,7 @@ ChatFrameUtil = { SendTell = function(name) whispered = name end }
 wipe = function(t) for k in pairs(t) do t[k] = nil end end
 SlashCmdList = {}
 time = function() return 10000 end
+GetTime = function() return 100 end
 UnitLevel = function() return 60 end
 UnitClass = function() return "Druid", "DRUID" end
 local loader

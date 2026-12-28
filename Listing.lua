@@ -50,15 +50,28 @@ local function ActivityLabel(ids)
     return info and LFGUtil_GetActivityInfoName(info) or "1 activity"
 end
 
+-- The game can keep reporting the old roles for a moment after a click. Oak therefore shows
+-- what was clicked, and ignores the game's answer until it has had time to catch up.
+local ROLE_SETTLE_SECONDS = 2
+local soloRoles, partyRole
+local roleClickedAt = -ROLE_SETTLE_SECONDS
+
+local function RolesSettling() return GetTime() - roleClickedAt < ROLE_SETTLE_SECONDS end
+
 function Oak.GetMyRoles()
     local roles = {}
     if InParty() then
-        local role = UnitGroupRolesAssigned("player")
+        local role = RolesSettling() and partyRole or UnitGroupRolesAssigned("player")
         if role and roleNames[role] then roles[role] = true end
         return roles
     end
-    local saved = C_LFGListRoles.GetRoles() or {}
-    for _, role in ipairs(Oak.roles) do roles[role] = saved[Oak.roleKeys[role]] or nil end
+    if not soloRoles then
+        local current = C_LFGListRoles.GetRoles()
+        if not current then return roles end
+        soloRoles = {}
+        for _, role in ipairs(Oak.roles) do soloRoles[role] = current[Oak.roleKeys[role]] or nil end
+    end
+    for role in pairs(soloRoles) do roles[role] = true end
     return roles
 end
 
@@ -68,12 +81,25 @@ end
 
 local function ToggleRole(role)
     Oak.listingMessage = nil
+    local roles = Oak.GetMyRoles()
+    local previousRole, previousClick = partyRole, roleClickedAt
+    roleClickedAt = GetTime()
     if InParty() then
-        UnitSetRole("player", role)
+        partyRole = role
+        if UnitSetRole("player", role) == false then
+            partyRole, roleClickedAt = previousRole, previousClick
+            Oak.listingMessage = "The game didn't accept that role."
+        end
+        -- Show the group's real role again if the change didn't go through.
+        C_Timer.After(ROLE_SETTLE_SECONDS, function() Oak.Render() end)
     else
-        local roles = Oak.GetMyRoles()
         roles[role] = not roles[role] or nil
-        if not SetSoloRoles(roles) then Oak.listingMessage = "The game didn't accept that role." end
+        if SetSoloRoles(roles) == false then
+            roleClickedAt = previousClick
+            Oak.listingMessage = "The game didn't accept that role."
+        else
+            soloRoles = roles
+        end
     end
     Oak.Render()
 end
@@ -440,6 +466,9 @@ function Oak.OnListingEvent(_, event, first, second)
     elseif event == "LFG_LIST_ENTRY_CREATION_FAILED" then
         if attempt then Failed("The game couldn't post your listing. Check your choices and note.") end
         return
+    elseif event == "LFG_LIST_ROLE_UPDATE" then
+        -- Changed somewhere else, such as Blizzard's finder.
+        if not RolesSettling() then soloRoles = nil end
     elseif event == "LFG_LIST_ENTRY_EXPIRED_TIMEOUT" then
         Oak.listingMessage = "Your listing expired. Post it again to stay listed."
     elseif event == "LFG_LIST_ENTRY_EXPIRED_TOO_MANY_PLAYERS" then

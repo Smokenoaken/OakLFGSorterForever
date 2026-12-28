@@ -110,6 +110,8 @@ LFGListingComment.EditBox.width=376
 LFGListingComment.EditBox.SetText=function() error("addons cannot write the note") end
 GameTooltip={Hide=noop}
 time=function() return 5000 end
+local clock=100
+GetTime=function() return clock end
 local inGroup, isLeader = false, false
 IsInGroup=function() return inGroup end
 UnitIsGroupLeader=function() return isLeader end
@@ -385,6 +387,29 @@ menuItems.Style2()
 check(realPanel.message.text == "Pick at least one role.", "role is required alone")
 realPanel.roles.TANK.scripts.OnClick()
 check(myRoles.tank and realPanel.roles.TANK.active and realPanel.post.enabled and realPanel.message.text == "", "ready to post")
+-- The game answers late: GetRoles keeps returning the roles from before the click.
+local late = myRoles
+C_LFGListRoles.GetRoles = function() return late end
+local function ShownRoles()
+    local shown = ""
+    for _, role in ipairs(Oak.roles) do if realPanel.roles[role].active then shown = shown .. role .. " " end end
+    return shown
+end
+realPanel.roles.DAMAGER.scripts.OnClick()
+check(ShownRoles() == "TANK DAMAGER " and myRoles.dps and myRoles.tank, "clicked role shows at once")
+realPanel.roles.HEALER.scripts.OnClick()
+Listed("LFG_LIST_ROLE_UPDATE")
+check(ShownRoles() == "TANK HEALER DAMAGER " and myRoles.healer and myRoles.dps, "a late answer does not undo a click")
+realPanel.roles.HEALER.scripts.OnClick()
+realPanel.roles.DAMAGER.scripts.OnClick()
+check(ShownRoles() == "TANK " and not myRoles.healer and not myRoles.dps, "deselecting affects only the clicked role")
+clock, late = clock + 10, { tank = false, healer = true, dps = false }
+Listed("LFG_LIST_ROLE_UPDATE")
+check(ShownRoles() == "HEALER ", "roles changed in Blizzard's finder are followed")
+late = myRoles
+Listed("LFG_LIST_ROLE_UPDATE")
+C_LFGListRoles.GetRoles = function() return myRoles end
+RunTimers()
 combat = true
 Oak.Render()
 check(not realPanel.post.enabled and realPanel.message.text:find("combat ends", 1, true), "no posting in combat")
@@ -423,6 +448,13 @@ check(realPanel.message.text ~= "" and Oak.GetListingProblem():find("group leade
 isLeader = true
 Oak.Render()
 check(realPanel.post.enabled and realPanel.roles.HEALER.active and realPanel.title.text == "List your group", "leader lists the group")
+local asked
+UnitSetRole = function(_, role) asked = role; return true end
+realPanel.roles.DAMAGER.scripts.OnClick()
+check(asked == "DAMAGER" and ShownRoles() == "DAMAGER ", "group role shows at once")
+clock = clock + 10
+RunTimers()
+check(ShownRoles() == "HEALER ", "group role follows the game if the change did not go through")
 inGroup, isLeader = false, false
 LFGListingComment.EditBox.text = "LF tank, chill run"
 Oak.SaveListing()
