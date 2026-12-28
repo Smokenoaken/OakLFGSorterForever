@@ -4,5 +4,6 @@
 - Rows you've whispered or invited fade and get a check for two hours.
 - Separate whisper messages for groups and players, with {role}, {activity}, {level}, {class}, and {name} filled in. Use example fills in a message to start from.
 - Filters, Options, and the listing panel open beside the window, so they no longer cover the list. Turn it off in the Filters panel.
+- The tutorial covers filters, listing yourself, notes, and saved whispers. Replay it from Options.
 - Left-clicking Blizzard's LFG eye opens Oak. Turn it off in Options. Right-click still works as before.
 - List a group for a quest: right-click it in your quest log or tracker, or use From a quest in the listing panel. Oak picks the zone or dungeon. EllesmereUI's quest tracker gets a small Oak button on each quest instead.
