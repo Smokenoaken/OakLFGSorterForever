@@ -54,8 +54,7 @@ one is missing.
 - **Ratings** in the title bar lists recent players and everyone you've rated. Click a thumb
   to rate, click it again to take it back, or click a name to add a note. You can also
   right-click a row in the list. Groups show their leader's rating.
-- Best rated first puts your thumbs up on top and thumbs down last. Everyone else is ordered
-  by ForeverRatings stars, if that addon is installed.
+- Best rated first puts your thumbs up on top and thumbs down last.
 - After a dungeon, Oak asks about your group once you leave it or have been outside for 20
   seconds. It needs a boss kill or five minutes inside, never opens in combat, and skips raids.
 - Ratings are saved in OakLFGSorterForeverDB on your computer and never sent to anyone.

@@ -860,7 +860,7 @@ function Oak.RenderRows()
             local color = result.class and RAID_CLASS_COLORS[result.class]
             if color then row.fields.name:SetTextColor(color.r, color.g, color.b)
             else row.fields.name:SetTextColor(Oak.Color("text")) end
-            row.fields.detail:SetText(Detail(result) .. (result.stars and "  " .. Oak.StarText(result.stars) or ""))
+            row.fields.detail:SetText(Detail(result))
             row.thumb:SetShown(result.score ~= nil)
             row.fields.name:SetWidth(columns[1].width - (result.score and 26 or 12))
             if result.score then

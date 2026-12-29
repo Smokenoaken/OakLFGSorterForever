@@ -358,19 +358,13 @@ check(next(Oak.db.ratings) == nil, "an empty rating is removed")
 Oak.Rate({ name = "Ann Oak" }, 1); Oak.Rate({ name = "Bob Elm" }, -1)
 local rated = { { id = 1, name = "Bob Elm" }, { id = 2, name = "Cy Ash" }, { id = 3, name = "Ann Oak" }, { id = 4, name = "Dee Fir" }, { id = 5, name = "Ann Oak", hasSelf = true } }
 Oak.AddRatings(rated)
-check(rated[2].stars == nil and rated[5].score == nil, "no community score without the addon, own listing is not rated")
-ForeverRatings = { db = {}, Normalize = function(_, name) return name:lower() end, Summary = function(_, key)
-    return key == "dee fir" and { avg = 4.5, n = 2 } or key == "bob elm" and { avg = 5, n = 9 } or { n = 0 } end }
-Oak.AddRatings(rated)
+check(rated[5].score == nil, "own listing is not rated")
 Oak.Sort(rated, "rating", true)
-check(rated[1].hasSelf and rated[2].name == "Ann Oak" and rated[3].name == "Dee Fir" and rated[4].name == "Cy Ash" and rated[5].name == "Bob Elm",
-    "your thumbs outrank community stars")
+check(rated[1].hasSelf and rated[2].name == "Ann Oak" and rated[3].name == "Cy Ash" and rated[4].name == "Dee Fir" and rated[5].name == "Bob Elm",
+    "thumbs up first, thumbs down last")
 local hide = { kind = "All", text = "", hideDown = true }
 for _, r in ipairs(rated) do r.kind = "Player" end
 check(not Oak.Matches(rated[5], hide) and Oak.Matches(rated[4], hide) and Oak.Matches(rated[1], hide), "thumbs down can be hidden")
-ForeverRatings.Summary = function() error("changed") end
-check(Oak.GetCommunityScore("Dee Fir") == nil, "a changed ForeverRatings is ignored")
-ForeverRatings = nil
 -- Dungeon runs
 local function Event(name, ...) watcher:callback(name, ...) end
 names, partyMembers = { { "Ann", "Oak" }, { "Cy", "Ash" }, { "Eve Yew" } }, 3

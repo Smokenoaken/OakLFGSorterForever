@@ -740,10 +740,6 @@ Oak.OpenRate({ { name = "Player 1" }, { name = "Player 2" } }, "Stockade")
 check(window.rows[1].note.text == "" and window.rows[2].note.text == "Left early" and not Oak.GetRating("Player 1") and window.title.text == "How was your group?", "opening a group saves nothing")
 window.done.scripts.OnClick()
 check(not window:IsShown() and ratings.rows[1].detail.text == "Left early", "closing shows the note in the panel")
-ForeverRatings = { db = {}, Normalize = function(_, name) return name end, Summary = function(_, key) return key == "Player 3" and { avg = 4.2, n = 12 } or { n = 0 } end }
-Oak.Refilter()
-check(rows[3].fields.detail.text:find("4.2", 1, true) and not rows[1].fields.detail.text:find("|T", 1, true), "ForeverRatings stars show when there are votes")
-ForeverRatings = nil
 Oak.ToggleDrawer("ratings", false)
 print(string.format("PASS: %d UI startup, menu, scrolling, and state checks (mock frames)",checks))
 

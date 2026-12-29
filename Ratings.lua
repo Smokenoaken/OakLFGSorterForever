@@ -1,7 +1,6 @@
 local _, Oak = ...
 
--- Private ratings. They are saved on this computer and never sent anywhere. Scores from the
--- ForeverRatings addon are only read, and only when it is installed.
+-- Private ratings. They are saved on this computer and never sent anywhere.
 local UP, DOWN = 1, -1
 local ROWS, ROW_HEIGHT, MARGIN, WIDTH = 7, 46, 14, 304
 local PARTY = 4
@@ -88,28 +87,10 @@ function Oak.SetRatingNote(person, note)
     Save(person, Oak.GetScore(person.name), note)
 end
 
--- Average stars and number of votes from ForeverRatings, or nil.
-function Oak.GetCommunityScore(name)
-    local addon = ForeverRatings
-    if type(addon) ~= "table" or not addon.db or not addon.Normalize or not addon.Summary then return end
-    name = Oak.PlayerName(name)
-    if not name then return end
-    local ok, average, votes = pcall(function()
-        local key = addon:Normalize(name)
-        local summary = key and addon:Summary(key)
-        if summary then return summary.avg, summary.n end
-    end)
-    if ok and type(average) == "number" then return average, tonumber(votes) or 0 end
-end
-
--- Your own thumb always outranks the ForeverRatings score, which orders everyone else.
 function Oak.AddRatings(results)
     for _, result in ipairs(results) do
-        result.score, result.stars = nil, nil
-        if not result.hasSelf then
-            result.score, result.stars = Oak.GetScore(result.name), Oak.GetCommunityScore(result.name)
-        end
-        result.rating = (result.score or 0) * 10 + (result.stars and result.stars - 3 or 0)
+        result.score = not result.hasSelf and Oak.GetScore(result.name) or nil
+        result.rating = result.score or 0
     end
 end
 
@@ -119,20 +100,12 @@ function Oak.ThumbText(score, size)
         size, size, color[1] * 255, color[2] * 255, color[3] * 255)
 end
 
-function Oak.StarText(stars)
-    return string.format("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:10:10|t %.1f", stars)
-end
-
 function Oak.AddRatingTooltip(name, prefix)
     local rating = Oak.GetRating(name)
     if rating then
         local color = colors[rating.score] or { 0.8, 0.8, 0.8 }
         if rating.score then GameTooltip:AddLine(prefix .. "You gave a " .. words[rating.score]:lower(), color[1], color[2], color[3]) end
         if rating.note ~= "" then GameTooltip:AddLine("Your note: " .. rating.note, 1, 1, 1, true) end
-    end
-    local stars, votes = Oak.GetCommunityScore(name)
-    if stars then
-        GameTooltip:AddLine(string.format("%sForeverRatings: %.1f of 5 (%d vote%s)", prefix, stars, votes, votes == 1 and "" or "s"), 1, 0.82, 0.2)
     end
 end
 
