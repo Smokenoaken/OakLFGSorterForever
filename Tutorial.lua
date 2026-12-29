@@ -114,7 +114,7 @@ Oak.tutorialTopics = {
             text = "You can also search in other languages. Anyone you hide by right-clicking their row is kept in the Hidden list, so you can bring them back.",
             outline = Around(function(frame) return filters(frame).languages end, function(frame) return filters(frame).hidden end) },
         { title = "Too few listings?", x = 60, y = -152,
-            text = "Filters you've turned on show up here. Click one to remove it, or Clear all to start fresh.",
+            text = "Filters you've turned on show up here. Click one to remove it. To reset them all, click the x on the Filters button.",
             outline = Tags },
     } },
     { key = "ratings", label = "Remember good players", new = true, steps = {

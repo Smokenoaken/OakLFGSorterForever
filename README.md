@@ -59,7 +59,8 @@ one is missing.
   advertised roles. The two selections are kept separately.
 - **Filters** holds level, zone, class, armor, playstyle, new-player-friendly, and Group
   already has, which requires every role you pick. Active filters appear as tags; click one to
-  remove it. Your own listing stays pinned.
+  remove it. While anything narrows the list, the Filters button is filled in and its x
+  resets everything except the tab. Your own listing stays pinned.
 - Level filters use a group leader's level. Listings with an unknown level are left out.
 - **Has room for my whole group** works while you're in a group. For parties it also checks
   that every role your members have picked is open. Listings of unknown size are left out.
