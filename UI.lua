@@ -35,6 +35,7 @@ end
 function Oak.ClearFilters()
     local filters = Oak.filters
     filters.kind, filters.friendly, filters.zone, filters.myZone = "All", false, nil, nil
+    filters.hideDown = nil
     for _, set in ipairs({ filters.roles, filters.openRoles, filters.playerRoles, filters.classes, filters.armor }) do wipe(set) end
     Oak.frame.search:SetText("")
     Oak.Refilter()
@@ -59,6 +60,7 @@ function Oak.GetFilterTags()
         if filters.armor[armor] then Add(armor, function() filters.armor[armor] = nil end) end
     end
     if filters.friendly then Add("New players welcome", function() filters.friendly = false end) end
+    if filters.hideDown then Add("No thumbs down", function() filters.hideDown = nil end) end
     return tags
 end
 
@@ -189,6 +191,7 @@ local function Tooltip(row)
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
     if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
+    if not result.hasSelf then Oak.AddRatingTooltip(result.name, result.kind == "Group" and "Leader: " or "") end
     local needed = {}
     for _, role in ipairs(Oak.roles) do
         if Oak.NeedsRole(result, role) then needed[#needed + 1] = roleNames[role] end
@@ -209,13 +212,24 @@ local function Tooltip(row)
             end
             local className = member.className or member.classFilename or "Unknown class"
             local color = member.classFilename and RAID_CLASS_COLORS[member.classFilename]
-            GameTooltip:AddDoubleLine(member.name or className,
+            local score = result.kind == "Group" and Oak.GetScore(member.name)
+            GameTooltip:AddDoubleLine((score and Oak.ThumbText(score, 12) .. " " or "") .. (member.name or className),
                 string.format("%s %s  %s", member.level or "?", className, table.concat(memberRoles, "/")),
                 color and color.r or 1, color and color.g or 1, color and color.b or 1, 0.7, 0.7, 0.7)
             if member.areaName and member.areaName ~= "" then GameTooltip:AddLine("  " .. member.areaName, 0.7, 0.7, 0.7) end
         end
     end
+    if not result.hasSelf then GameTooltip:AddLine("Right-click to rate", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
+end
+
+function Oak.ShowRowMenu(row)
+    local result = row.result
+    if not result or result.hasSelf then return end
+    MenuUtil.CreateContextMenu(row, function(_, menu)
+        menu:CreateTitle(result.name)
+        Oak.AddRatingMenu(menu, result)
+    end)
 end
 
 local function Whisper(result)
@@ -273,6 +287,8 @@ local function MakeRow(parent, index)
     for slot = 1, 3 do row.roleCounts[slot] = Text(row, 11, "body") end
     row.contacted = Icon(row, "Check", 12, "accent")
     row.contacted:SetPoint("LEFT", columns[1].width - 14, -9)
+    row.thumb = Icon(row, "ThumbUp", 14)
+    row.thumb:SetPoint("LEFT", columns[1].width - 15, 7)
     local compact = { style = "action", height = 26 }
     row.edit = RowAction(row, "Edit", ACTION_WIDTH, function() Oak.ToggleDrawer("listing", true) end, { height = 26 })
     row.whisper = RowAction(row, "Whisper", ACTION_WIDTH, Whisper, { style = "action", height = 26, icon = "Whisper", iconSize = 14 })
@@ -283,9 +299,13 @@ local function MakeRow(parent, index)
     row.message:SetPoint("LEFT", ACTION_X, 0)
     row.invite:SetPoint("LEFT", ACTION_X + 33, 0)
     row:SetScript("OnMouseDown", function(self) self.pressed = self.result and self.result.id end)
-    row:SetScript("OnDoubleClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        if button == "RightButton" and self.result and self.pressed == self.result.id then Oak.ShowRowMenu(self) end
+    end)
+    row:SetScript("OnDoubleClick", function(self, button)
         local result = self.result
-        if not result or result.hasSelf or Oak.IsSearching() then return end
+        if button == "RightButton" or not result or result.hasSelf or Oak.IsSearching() then return end
         if self.pressed ~= result.id then return end
         if result.kind == "Group" then Whisper(result) else Invite(result) end
     end)
@@ -644,6 +664,8 @@ local function BuildTitleBar(frame)
     frame.close:SetPoint("RIGHT", -6, 0)
     frame.options = Button(bar, "Options", 82, function() Oak.ToggleDrawer("options") end, { style = "plain", icon = "Options" })
     frame.options:SetPoint("RIGHT", frame.close, "LEFT", -4, 0)
+    frame.ratings = Button(bar, "Ratings", 82, Oak.ToggleRatings, { style = "plain", icon = "ThumbUp" })
+    frame.ratings:SetPoint("RIGHT", frame.options, "LEFT", -4, 0)
 end
 
 local function BuildToolbar(frame)
@@ -784,7 +806,7 @@ function Oak.BuildUI()
     frame.notice = Text(frame, 13, "body", "RIGHT")
     frame.notice:SetPoint("LEFT", frame.native, "RIGHT", 12, 0)
     frame.notice:SetPoint("BOTTOMRIGHT", -MARGIN, 23)
-    frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame), listing = Oak.BuildListing(frame) }
+    frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame), listing = Oak.BuildListing(frame), ratings = Oak.BuildRatings(frame) }
 end
 
 local function RenderRoles(row, result)
@@ -838,7 +860,13 @@ function Oak.RenderRows()
             local color = result.class and RAID_CLASS_COLORS[result.class]
             if color then row.fields.name:SetTextColor(color.r, color.g, color.b)
             else row.fields.name:SetTextColor(Oak.Color("text")) end
-            row.fields.detail:SetText(Detail(result))
+            row.fields.detail:SetText(Detail(result) .. (result.stars and "  " .. Oak.StarText(result.stars) or ""))
+            row.thumb:SetShown(result.score ~= nil)
+            row.fields.name:SetWidth(columns[1].width - (result.score and 26 or 12))
+            if result.score then
+                row.thumb:SetTexture("Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-" .. Oak.ratingIcons[result.score] .. ".tga")
+                row.thumb:SetVertexColor(unpack(Oak.ratingColors[result.score]))
+            end
             row.fields.level:SetText(result.level > 0 and result.level or "-")
             row.fields.activity:SetText(result.activity)
             row.fields.note:SetText(result.note ~= "" and result.note or result.style)
@@ -957,6 +985,7 @@ function Oak.Render()
     end
 
     Oak.RenderListing()
+    Oak.RenderRatings()
 
     local listed = Oak.groupCount + Oak.playerCount
     Oak.offset = math.min(Oak.offset, math.max(0, #Oak.visible - ROWS))

@@ -14,6 +14,7 @@ Data.lua
 Skin.lua
 UI.lua
 Listing.lua
+Ratings.lua
 Tutorial.lua
 Core.lua
 MinimapButton.lua

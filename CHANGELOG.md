@@ -1,3 +1,12 @@
+## Unreleased
+
+- Rate players with a thumbs up or down, and add a note. Only you can see your ratings, and they work on all your characters.
+- After a dungeon, Oak asks how your group was. Turn it off in that window or under Ratings.
+- New Ratings panel with people you grouped with recently and everyone you've rated.
+- Rated players get a thumb beside their name in the list. Right-click a row to rate someone.
+- Put the best rated first, or hide people you gave a thumbs down.
+- If you have the ForeverRatings addon, its star scores show in the list and tooltips.
+
 ## 1.0.0
 
 - List yourself or your group from Oak: post, update, and remove a listing without opening Blizzard's window.

@@ -15,6 +15,7 @@ leader or invite a solo player using Forever's native group finder flow.
 - Class-colored member names, levels, classes, and roles in tooltips.
 - A short tutorial for finding groups and finding players. Turn it off or replay it in Options.
 - A pinned row for your own listing.
+- Private thumbs up or down and notes for players, with a recent players list and a question after dungeons.
 - Native whisper and invitation actions.
 - Post, update, and remove your own or your group's listing, and save listings for later.
 - Remembered searches, marks on people you've contacted, and whisper messages that fill in details.
@@ -32,6 +33,7 @@ one is missing.
 
 - `/sorter` or `/oaklfgforever`: open or close the window.
 - `/sorter reset`: reset position and scale.
+- `/sorter rate`: rate your party. `/sorter rate First Last` rates one player.
 - Keybindings: under Oak LFG Sorter - Forever, bind Open / Close Sorter.
 - Blizzard's LFG eye: left-click opens Oak, in the game menu or by the minimap while listed.
   Turn it off in Options. Right-click and the group finder key still go to Blizzard.
@@ -49,6 +51,14 @@ one is missing.
 - Options switches the role icons between outlined ones and Blizzard's.
 - Faded role icons are spots a group still needs. Listings larger than a party
   show role totals instead.
+- **Ratings** in the title bar lists recent players and everyone you've rated. Click a thumb
+  to rate, click it again to take it back, or click a name to add a note. You can also
+  right-click a row in the list. Groups show their leader's rating.
+- Best rated first puts your thumbs up on top and thumbs down last. Everyone else is ordered
+  by ForeverRatings stars, if that addon is installed.
+- After a dungeon, Oak asks about your group once you leave it or have been outside for 20
+  seconds. It needs a boss kill or five minutes inside, never opens in combat, and skips raids.
+- Ratings are saved in OakLFGSorterForeverDB on your computer and never sent to anyone.
 - Whisper opens an unsent chat draft, or sends your saved whisper message right
   away if you set one in Options. Double-clicking a row whispers or invites.
 - Invite is available for eligible solo listings, subject to native permissions,
@@ -78,7 +88,7 @@ one is missing.
 
 The default window is 800 x 594 with nine pooled rows. Drag the title bar to
 move it. Escape closes it when the search box does not have keyboard focus.
-Both looks share one layout: Skin.lua holds the colors and widgets, UI.lua the window, Listing.lua the listing panel.
+Both looks share one layout: Skin.lua holds the colors and widgets, UI.lua the window, Listing.lua the listing panel, Ratings.lua the ratings.
 
 ## Installation
 
@@ -124,7 +134,8 @@ https://github.com/Gethe/wow-ui-source/tree/a84e2b1b41d3d4137127c07e4da448aa3251
 Uses the native search controls and invite helper. No application queue,
 automatic whispers, automatic invites, polling, or replacement scripts on
 Blizzard frames. The listing panel borrows Blizzard's note box and returns it on close. The UI is built on first open, and search events are registered
-only while the Oak window is shown. Existing Oak font and logo assets are used.
+only while the Oak window is shown. Ratings.lua listens for group, zone, and boss events so it can
+ask after a dungeon. Existing Oak font and logo assets are used.
 
 Engineering approach informed by Ellesmere's contribution guidance:
 https://github.com/EllesmereGaming/EllesmereUI/blob/main/.github/CONTRIBUTING.md

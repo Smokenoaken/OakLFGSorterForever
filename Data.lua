@@ -124,6 +124,7 @@ function Oak.Matches(result, filters)
         if filters.classes and next(filters.classes) and not filters.classes[result.class] then return false end
         if filters.armor and next(filters.armor) and not filters.armor[result.armor] then return false end
         if filters.friendly and not result.friendly then return false end
+        if filters.hideDown and result.score == -1 then return false end
         if filters.zone and (not result.zone or result.zone == "" or result.zone ~= filters.zone) then return false end
         if filters.myZone and (not result.zone or result.zone == "" or result.zone ~= GetRealZoneText()) then return false end
         if filters.text ~= "" and not result.searchText:find(string.lower(filters.text), 1, true) then return false end

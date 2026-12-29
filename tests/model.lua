@@ -46,6 +46,7 @@ CreateFrame = function()
     return frame
 end
 load("Data")
+load("Ratings")
 load("Core")
 loader:callback("ADDON_LOADED", "OakLFGSorterForever")
 check(Oak.db.look == "modern" and Oak.db.tutorial == true and Oak.db.autoOpen == false and next(loader.events) == nil, "default off unregisters loader")
@@ -322,5 +323,108 @@ check(LFGBrowseFrame.ActivityDropdown.selectedValues[1] == 7
     and #LFGBrowseFrame.ActivityDropdown.selectedValues == 1, "own listing does not modify native activities")
 completeSearch()
 check(Oak.char.category == 3 and #Oak.char.activities == 2, "last search is saved for this character")
+-- Ratings
+Oak.frame = nil
+local now, names, timers, opened = 20000, {}, {}, nil
+time = function() return now end
+RAID_CLASS_COLORS = {}
+local inside, grouped, ghost, near = false, false, false, true
+IsInInstance = function() return inside, inside and "party" or "none" end
+IsInGroup = function() return grouped end
+GetInstanceInfo = function() return "Stockade" end
+UnitName = function(unit) local index = tonumber(unit:match("%d")); return names[index][1], names[index][2] end
+UnitIsVisible = function() return near end
+UnitIsDeadOrGhost = function() return ghost end
+C_Timer.After = function(_, callback) timers[#timers + 1] = callback end
+local function Due() local due = timers; timers = {}; for _, callback in ipairs(due) do callback() end end
+local watcher
+CreateFrame = (function(create) return function() watcher = create(); return watcher end end)(CreateFrame)
+Oak.StartRatings()
+Oak.OpenRate = function(people, place) opened = { people = people, place = place } end
+check(Oak.db.askAfterDungeon, "asking after a dungeon is on by default")
+check(Oak.PlayerName("Ann Oak") == "Ann Oak" and Oak.PlayerName("Ann-Oak") == "Ann Oak" and Oak.PlayerName("Ann Oak-Realm") == "Ann Oak"
+    and Oak.PlayerName("Ann") == "Ann" and Oak.PlayerName("Retrieving") == nil and Oak.PlayerName(nil) == nil, "every name form gives one name")
+RegionalUniqueNamesEnabled = function() return false end
+GetNormalizedRealmName = function() return "Home" end
+check(Oak.PlayerName("Ann") == "Ann-Home" and Oak.PlayerName("Ann-Away") == "Ann-Away", "realms keep namesakes apart where names are not unique")
+RegionalUniqueNamesEnabled = nil
+Oak.Rate({ name = "Ann Oak" }, 1)
+check(Oak.GetScore("ann-oak") == 1, "a rating is found under another form of the name")
+Oak.SetRatingNote({ name = "Ann Oak" }, "Great tank")
+Oak.Rate({ name = "Ann Oak" }, 1)
+check(Oak.GetScore("Ann Oak") == nil and Oak.GetRating("Ann Oak").note == "Great tank", "the same thumb again takes it back and keeps the note")
+Oak.SetRatingNote({ name = "Ann Oak" }, "")
+check(next(Oak.db.ratings) == nil, "an empty rating is removed")
+Oak.Rate({ name = "Ann Oak" }, 1); Oak.Rate({ name = "Bob Elm" }, -1)
+local rated = { { id = 1, name = "Bob Elm" }, { id = 2, name = "Cy Ash" }, { id = 3, name = "Ann Oak" }, { id = 4, name = "Dee Fir" }, { id = 5, name = "Ann Oak", hasSelf = true } }
+Oak.AddRatings(rated)
+check(rated[2].stars == nil and rated[5].score == nil, "no community score without the addon, own listing is not rated")
+ForeverRatings = { db = {}, Normalize = function(_, name) return name:lower() end, Summary = function(_, key)
+    return key == "dee fir" and { avg = 4.5, n = 2 } or key == "bob elm" and { avg = 5, n = 9 } or { n = 0 } end }
+Oak.AddRatings(rated)
+Oak.Sort(rated, "rating", true)
+check(rated[1].hasSelf and rated[2].name == "Ann Oak" and rated[3].name == "Dee Fir" and rated[4].name == "Cy Ash" and rated[5].name == "Bob Elm",
+    "your thumbs outrank community stars")
+local hide = { kind = "All", text = "", hideDown = true }
+for _, r in ipairs(rated) do r.kind = "Player" end
+check(not Oak.Matches(rated[5], hide) and Oak.Matches(rated[4], hide) and Oak.Matches(rated[1], hide), "thumbs down can be hidden")
+ForeverRatings.Summary = function() error("changed") end
+check(Oak.GetCommunityScore("Dee Fir") == nil, "a changed ForeverRatings is ignored")
+ForeverRatings = nil
+-- Dungeon runs
+local function Event(name, ...) watcher:callback(name, ...) end
+names, partyMembers = { { "Ann", "Oak" }, { "Cy", "Ash" }, { "Eve Yew" } }, 3
+grouped, inside, near = true, true, false
+Event("PLAYER_ENTERING_WORLD")
+check(next(Oak.char.run.members) == nil, "someone who never arrived is not listed")
+near = true
+Event("PLAYER_REGEN_DISABLED")
+inside, now = false, now + 60
+Event("PLAYER_ENTERING_WORLD"); Due()
+check(not opened and Oak.char.run == nil, "a short visit without a boss does not ask")
+inside = true
+Event("PLAYER_ENTERING_WORLD"); Event("ENCOUNTER_END", 1, "Boss", 1, 5, 0)
+check(Oak.char.run.bosses == 0, "a wipe is not a kill")
+Event("ENCOUNTER_END", 1, "Boss", 1, 5, 1)
+inside, ghost = false, true
+Event("PLAYER_ENTERING_WORLD"); Due()
+check(not opened and Oak.char.run, "running back after dying does not ask")
+inside, ghost = true, false
+Event("PLAYER_ENTERING_WORLD")
+inside = false
+Event("PLAYER_ENTERING_WORLD")
+inside = true
+Due()
+check(not opened, "stepping out and back in does not ask")
+inside, combat = false, true
+Event("PLAYER_ENTERING_WORLD"); Due()
+check(not opened and watcher.events.PLAYER_REGEN_ENABLED, "nothing opens in combat")
+combat = false
+Event("PLAYER_REGEN_ENABLED")
+check(opened.place == "Stockade" and #opened.people == 3 and opened.people[2].name == "Cy Ash" and opened.people[3].name == "Eve Yew", "the group is asked about after combat")
+opened, inside = nil, true
+Event("PLAYER_ENTERING_WORLD"); Event("ENCOUNTER_END", 1, "Boss", 1, 5, 1)
+grouped = false
+Event("GROUP_ROSTER_UPDATE")
+check(not opened and not Oak.char.run, "the same people are not asked about twice in a row")
+now, grouped = now + 8000, true
+Event("PLAYER_ENTERING_WORLD"); Event("ENCOUNTER_END", 1, "Boss", 1, 5, 1)
+Oak.db.askAfterDungeon, grouped = false, false
+Event("GROUP_ROSTER_UPDATE")
+check(not opened, "asking can be turned off")
+Oak.char.run = { place = "Stockade", started = 0, seen = 100, bosses = 3, members = {} }
+Oak.db.askAfterDungeon = true
+Event("PLAYER_ENTERING_WORLD")
+check(not opened and not Oak.char.run, "an old run is dropped at login")
+GetClassInfo = function() return "Druid", "DRUID" end
+C_RecentAllies = { GetRecentAllies = function() return {
+    { characterData = { fullName = "Cy Ash", classID = 11 }, interactionData = { interactions = {
+        { timestamp = 5, description = "Traded" }, { timestamp = now + 5, description = "Grouped Together", contextData = { locationName = "Ashenvale" } } } } },
+    { characterData = { fullName = "Zed Oak", classID = 11 }, interactionData = { interactions = {} } } } end }
+local recent = Oak.GetRecentPlayers()
+check(#recent == 4 and recent[1].name == "Cy Ash" and recent[1].how == "Grouped Together" and recent[1].class == "DRUID" and recent[4].name == "Zed Oak",
+    "recent allies and dungeon groups share one list, newest first")
+Oak.RateCommand("fay-ivy")
+check(opened.people[1].name == "fay ivy", "one person can be rated by name")
 print(string.format("PASS: %d Forever model, action, and lifecycle checks", checks))
 

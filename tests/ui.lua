@@ -145,7 +145,7 @@ function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; re
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
 CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","Skin","UI","Listing","Tutorial","Core","MinimapButton"}) do
+for _,name in ipairs({"Data","Skin","UI","Listing","Ratings","Tutorial","Core","MinimapButton"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -702,5 +702,48 @@ check(resumed == "2:7", "last search runs on first open")
 resumed = nil
 SlashCmdList.OAKLFGFOREVER(""); SlashCmdList.OAKLFGFOREVER("")
 check(resumed == nil, "later opens do not search again")
+-- Ratings
+RAID_CLASS_COLORS.DRUID = { r = 1, g = 0.5, b = 0 }
+Oak.results = {}
+for index = 1, 3 do
+    Oak.results[index] = { id = index, name = "Player " .. index, kind = "Player", class = "DRUID", level = 25, activity = "", zone = "",
+        note = "", style = "", age = 30 * index, roles = { TANK = 1, HEALER = 0, DAMAGER = 0 }, hasSelf = false, searchText = "" }
+end
+wipe(Oak.filters.openRoles); Oak.filters.kind, Oak.sortKey, Oak.descending = "All", "age", false
+Oak.Refilter()
+local rows, ratings = Oak.frame.rows, Oak.frame.drawers.ratings
+check(not rows[1].thumb:IsShown() and rows[1].fields.name.width == 134, "unrated players show no thumb")
+rows[2].scripts.OnMouseDown(rows[2])
+rows[2].scripts.OnClick(rows[2], "RightButton")
+menuItems["Thumbs up"]()
+check(rows[2].thumb:IsShown() and rows[2].fields.name.width == 120 and Oak.db.ratings["player 2"].class == "DRUID", "right-click rates a listing")
+Oak.frame.ratings.scripts.OnClick()
+check(ratings:IsShown() and ratings.empty:IsShown(), "ratings panel opens without recent players")
+ratings.tabs.rated.scripts.OnClick()
+check(ratings.rows[1].name.text == "Player 2" and ratings.rows[1].thumbs[1].active and not ratings.rows[2]:IsShown(), "rated players are listed")
+ratings.checks.best.scripts.OnClick(ratings.checks.best)
+check(rows[1].result.name == "Player 2" and Oak.sortKey == "rating" and ratings.checks.best.checked, "best rated first")
+ratings.rows[1].thumbs[-1].scripts.OnClick()
+check(rows[3].result.name == "Player 2" and ratings.rows[1].thumbs[-1].active, "changing a thumb re-sorts the list")
+ratings.checks.hide.scripts.OnClick(ratings.checks.hide)
+check(#Oak.visible == 2 and Oak.GetFilterTags()[1].label == "No thumbs down", "thumbs down are hidden and shown as a filter")
+Oak.ClearFilters()
+check(#Oak.visible == 3 and not ratings.checks.hide.checked, "clearing filters brings them back")
+ratings.checks.best.scripts.OnClick(ratings.checks.best)
+check(Oak.sortKey == "age", "best rated first turns off")
+ratings.rows[1].scripts.OnClick(ratings.rows[1])
+local window = Oak.rateWindow
+check(window:IsShown() and window.rows[1].name.text == "Player 2" and not window.rows[2]:IsShown() and window.height == 180, "one person opens with a note box")
+window.rows[1].note:SetText("Left early")
+check(Oak.GetRating("Player 2").note == "Left early", "notes are saved")
+Oak.OpenRate({ { name = "Player 1" }, { name = "Player 2" } }, "Stockade")
+check(window.rows[1].note.text == "" and window.rows[2].note.text == "Left early" and not Oak.GetRating("Player 1") and window.title.text == "How was your group?", "opening a group saves nothing")
+window.done.scripts.OnClick()
+check(not window:IsShown() and ratings.rows[1].detail.text == "Left early", "closing shows the note in the panel")
+ForeverRatings = { db = {}, Normalize = function(_, name) return name end, Summary = function(_, key) return key == "Player 3" and { avg = 4.2, n = 12 } or { n = 0 } end }
+Oak.Refilter()
+check(rows[3].fields.detail.text:find("4.2", 1, true) and not rows[1].fields.detail.text:find("|T", 1, true), "ForeverRatings stars show when there are votes")
+ForeverRatings = nil
+Oak.ToggleDrawer("ratings", false)
 print(string.format("PASS: %d UI startup, menu, scrolling, and state checks (mock frames)",checks))
 

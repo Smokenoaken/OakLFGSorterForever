@@ -91,6 +91,7 @@ end
 
 function Oak.Refilter(resetScroll)
     Oak.char.sortKey, Oak.char.descending = Oak.sortKey, Oak.descending
+    Oak.AddRatings(Oak.results)
     wipe(Oak.visible)
     Oak.groupCount, Oak.playerCount = 0, 0
     Oak.loadedGroups, Oak.loadedPlayers = 0, 0
@@ -263,6 +264,8 @@ end
 
 local function Slash(message)
     if message == "reset" then Oak.ResetPosition(); return end
+    local command, name = message:match("^(%S+)%s*(.-)%s*$")
+    if command == "rate" then Oak.RateCommand(name); return end
     if Oak.frame and Oak.frame:IsShown() then Oak.frame:Hide(); return end
     if Oak.EnsureUI() then
         Oak.frame:Show()
@@ -310,6 +313,7 @@ loader:SetScript("OnEvent", function(self, _, name)
         Oak.db.whispers = Oak.db.whispers or { Group = Oak.db.customWhisper or "", Player = Oak.db.customWhisper or "" }
         Oak.db.customWhisper = nil
         LoadCharacter()
+        Oak.StartRatings()
         whispers:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
         if Oak.db.panelsBeside == nil then Oak.db.panelsBeside = true end
         if Oak.db.openFromEye == nil then Oak.db.openFromEye = true end
