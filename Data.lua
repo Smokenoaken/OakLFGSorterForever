@@ -135,6 +135,8 @@ function Oak.Sort(results, key, descending)
     table.sort(results, function(a, b)
         if a.hasSelf ~= b.hasSelf then return a.hasSelf end
         local av, bv = a[key], b[key]
+        -- Unknown values go last in either direction.
+        if (av == nil) ~= (bv == nil) then return av ~= nil end
         if type(av) == "string" then av, bv = string.lower(av), string.lower(bv) end
         if av == bv then return a.id < b.id end
         if descending then return av > bv end

@@ -11,9 +11,13 @@ local columns = {
     { key = "level", label = "Level", x = 146, width = 54, center = true },
     { key = "activity", label = "Activity and note", x = 200, width = 198 },
     { key = "size", label = "Roles", x = 398, width = 106, center = true },
+    { key = "gearScore", label = "GS", x = 504, width = 0, center = true },
     { key = "zone", label = "Zone", x = 504, width = 118 },
     { key = "age", label = "Age", x = 622, width = 46, center = true },
 }
+-- Column widths without and with the GearScore column. Both add up to the same total.
+local plainWidths = { name = 146, level = 54, activity = 198, size = 106, gearScore = 0, zone = 118, age = 46 }
+local scoreWidths = { name = 146, level = 50, activity = 176, size = 106, gearScore = 50, zone = 98, age = 42 }
 local ACTION_X, ACTION_WIDTH = 670, 87
 local roleNames = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
 local classes = { "WARRIOR", "PALADIN", "HUNTER", "SHAMAN", "ROGUE", "DRUID", "PRIEST", "MAGE", "WARLOCK" }
@@ -189,6 +193,8 @@ local function Tooltip(row)
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
     if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
+    local saved = not result.hasSelf and Oak.GetGearScore(result.name)
+    if saved then GameTooltip:AddLine((result.kind == "Group" and "Leader: " or "") .. Oak.GearScoreText(saved), 0.88, 0.77, 0.53) end
     local needed = {}
     for _, role in ipairs(Oak.roles) do
         if Oak.NeedsRole(result, role) then needed[#needed + 1] = roleNames[role] end
@@ -213,6 +219,8 @@ local function Tooltip(row)
                 string.format("%s %s  %s", member.level or "?", className, table.concat(memberRoles, "/")),
                 color and color.r or 1, color and color.g or 1, color and color.b or 1, 0.7, 0.7, 0.7)
             if member.areaName and member.areaName ~= "" then GameTooltip:AddLine("  " .. member.areaName, 0.7, 0.7, 0.7) end
+            local score = result.kind == "Group" and Oak.GetGearScore(member.name)
+            if score then GameTooltip:AddLine("  " .. Oak.GearScoreText(score), 0.88, 0.77, 0.53) end
         end
     end
     GameTooltip:Show()
@@ -254,8 +262,7 @@ local function MakeRow(parent, index)
     row.fields = {}
     local function Field(key, col, size, color, y)
         local text = Text(row, size, color, col.center and "CENTER" or "LEFT")
-        text:SetPoint("LEFT", col.x + (col.center and 2 or 8), y)
-        text:SetWidth(col.width - (col.center and 4 or 12))
+        text.column, text.y = col, y
         row.fields[key] = text
     end
     Field("name", columns[1], 14, nil, 7)
@@ -263,8 +270,9 @@ local function MakeRow(parent, index)
     Field("level", columns[2], 13, "body", 0)
     Field("activity", columns[3], 13, "body", 7)
     Field("note", columns[3], 11, "dim", -9)
-    Field("zone", columns[5], 13, "body", 0)
-    Field("age", columns[6], 13, "dim", 0)
+    Field("gearScore", columns[5], 13, "body", 0)
+    Field("zone", columns[6], 13, "body", 0)
+    Field("age", columns[7], 13, "dim", 0)
     row.slots, row.roleCounts = {}, {}
     for slot = 1, 5 do
         row.slots[slot] = row:CreateTexture(nil, "ARTWORK")
@@ -575,16 +583,20 @@ local function BuildOptions(frame)
     help:SetWidth(DRAWER_WIDTH - MARGIN * 2)
     help:SetWordWrap(true)
     help:SetText("If filled in, Whisper sends this right away. You can use {role} {activity} {level} {class} {name}.")
+    -- The GearScore option only takes up room when that addon is installed.
+    local hasScores = Oak.HasGearScore()
+    local firstCheck, checkStep = hasScores and -190 or -193, hasScores and 20 or 23
+    local function PlaceCheck(check, position) check:SetPoint("TOPLEFT", MARGIN, firstCheck - (position - 1) * checkStep) end
     drawer.checks.openFromEye = Check(lower, "Open Oak from the LFG eye", 276, function() return Oak.db.openFromEye end, function()
         Oak.db.openFromEye = not Oak.db.openFromEye
         Oak.UpdateEyes()
     end)
-    drawer.checks.openFromEye:SetPoint("TOPLEFT", MARGIN, -193)
+    PlaceCheck(drawer.checks.openFromEye, 1)
     drawer.checks.autoOpen = Check(lower, "Open with Blizzard's browser", 276, function() return Oak.db.autoOpen end, function()
         Oak.db.autoOpen = not Oak.db.autoOpen
         Oak.InstallAutoOpen()
     end)
-    drawer.checks.autoOpen:SetPoint("TOPLEFT", MARGIN, -216)
+    PlaceCheck(drawer.checks.autoOpen, 2)
     drawer.checks.levels = Check(lower, "Show activities outside my level", 276, function()
         return GetCVarBool("disableSuggestedLevelActivityFilter")
     end, function()
@@ -592,17 +604,20 @@ local function BuildOptions(frame)
         SetCVar("disableSuggestedLevelActivityFilter", not GetCVarBool("disableSuggestedLevelActivityFilter"))
         Oak.Render()
     end)
-    drawer.checks.levels:SetPoint("TOPLEFT", MARGIN, -239)
+    PlaceCheck(drawer.checks.levels, 3)
     drawer.checks.tutorial = Check(lower, "Show tutorial on open", 170, function() return Oak.db.tutorial end, function()
         Oak.db.tutorial = not Oak.db.tutorial
         if not Oak.db.tutorial then Oak.CloseTutorial() end
     end)
-    drawer.checks.tutorial:SetPoint("TOPLEFT", MARGIN, -262)
+    PlaceCheck(drawer.checks.tutorial, 4)
+    drawer.checks.gearScore = Check(lower, "Show GearScore column", 276, Oak.GearScoreShown, Oak.ToggleGearScore)
+    PlaceCheck(drawer.checks.gearScore, 5)
+    drawer.checks.gearScore:SetShown(hasScores)
     drawer.startTutorial = Button(lower, "Start now", 80, function()
         Oak.StartTutorial()
         Oak.Render()
     end, { height = 24 })
-    drawer.startTutorial:SetPoint("TOPRIGHT", -MARGIN, -262)
+    drawer.startTutorial:SetPoint("TOPRIGHT", -MARGIN, firstCheck - 3 * checkStep)
     local reset = Button(drawer, "Reset position", 134, Oak.ResetPosition)
     reset:SetPoint("BOTTOMLEFT", MARGIN, 16)
     local supporters = Button(drawer, "Supporters", 134, Oak.ShowSupporters)
@@ -698,6 +713,37 @@ local function BuildToolbar(frame)
     frame.clearFilters = Button(frame, "Clear all", 62, Oak.ClearFilters, { style = "plain", height = 22, size = 12 })
 end
 
+-- Makes room for the GearScore column, or gives its space back.
+function Oak.LayoutColumns()
+    local frame, x = Oak.frame, 0
+    local shown = Oak.GearScoreShown()
+    for _, col in ipairs(columns) do
+        col.x, col.width = x, (shown and scoreWidths or plainWidths)[col.key]
+        x = x + col.width
+        local header = frame.headers[col.key]
+        header:ClearAllPoints()
+        header:SetPoint("TOPLEFT", col.x + 1, -1)
+        header:SetWidth(col.width)
+        header:SetShown(col.width > 0)
+    end
+    for _, row in ipairs(frame.rows) do
+        for _, text in pairs(row.fields) do
+            local col = text.column
+            text:ClearAllPoints()
+            text:SetPoint("LEFT", col.x + (col.center and 2 or 8), text.y)
+            text:SetWidth(math.max(1, col.width - (col.center and 4 or 12)))
+        end
+        row.fields.gearScore:SetShown(shown)
+    end
+end
+
+function Oak.ToggleGearScore()
+    Oak.db.gearScore = not Oak.GearScoreShown()
+    if not Oak.db.gearScore and Oak.sortKey == "gearScore" then Oak.sortKey, Oak.descending = "age", false end
+    Oak.LayoutColumns()
+    Oak.Refilter(false)
+end
+
 local function BuildList(frame)
     local list = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     frame.listing = list
@@ -708,18 +754,25 @@ local function BuildList(frame)
     for _, col in ipairs(columns) do
         local header = Button(list, col.label, col.width, function()
             if Oak.sortKey == col.key then Oak.descending = not Oak.descending
-            else Oak.sortKey, Oak.descending = col.key, false end
+            else Oak.sortKey, Oak.descending = col.key, col.key == "gearScore" end
             Oak.Refilter()
         end, { style = "plain", height = HEADER_HEIGHT - 2, size = 12, textColor = "heading" })
-        header:SetPoint("TOPLEFT", col.x + 1, -1)
         header.label:ClearAllPoints()
         header.label:SetPoint(col.center and "CENTER" or "LEFT", col.center and 0 or 7, 0)
         header.sort = Icon(header, "Sort", 10, "accent")
         header.sort:SetPoint("LEFT", header.label, "RIGHT", 2, 0)
         frame.headers[col.key] = header
     end
+    frame.headers.gearScore:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("GearScore")
+        GameTooltip:AddLine("Scores saved by your GearScore addon. Groups show their leader's score. A dash means that addon has no score for the player yet.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    frame.headers.gearScore:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.rows = {}
     for index = 1, ROWS do frame.rows[index] = MakeRow(list, index) end
+    Oak.LayoutColumns()
     frame.empty = Text(list, 14, "body", "CENTER")
     frame.empty:SetPoint("TOP", 0, -130)
     frame.empty:SetWidth(600)
@@ -843,6 +896,7 @@ function Oak.RenderRows()
             row.fields.activity:SetText(result.activity)
             row.fields.note:SetText(result.note ~= "" and result.note or result.style)
             row.fields.age:SetText(result.age < 60 and "<1m" or math.floor(result.age / 60) .. "m")
+            row.fields.gearScore:SetText(result.gearScore or "-")
             row.fields.zone:SetText(result.zone and result.zone ~= "" and result.zone or "Unknown")
             RenderRoles(row, result)
             local contact = not result.hasSelf and Oak.GetContact(result.name)

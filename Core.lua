@@ -91,6 +91,7 @@ end
 
 function Oak.Refilter(resetScroll)
     Oak.char.sortKey, Oak.char.descending = Oak.sortKey, Oak.descending
+    Oak.AddGearScores(Oak.results)
     wipe(Oak.visible)
     Oak.groupCount, Oak.playerCount = 0, 0
     Oak.loadedGroups, Oak.loadedPlayers = 0, 0
@@ -225,6 +226,7 @@ function Oak.EnsureUI()
     Oak.filters = Oak.char.filters
     Oak.filters.text = ""
     Oak.sortKey, Oak.descending, Oak.offset = Oak.char.sortKey or "age", Oak.char.descending or false, 0
+    if Oak.sortKey == "gearScore" and not Oak.GearScoreShown() then Oak.sortKey, Oak.descending = "age", false end
     Oak.category, Oak.activities = Oak.char.category, Oak.char.activities
     Oak.groupCount, Oak.playerCount = 0, 0
     Oak.loadedGroups, Oak.loadedPlayers = 0, 0

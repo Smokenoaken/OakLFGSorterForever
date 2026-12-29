@@ -1,3 +1,7 @@
+## Unreleased
+
+- New GS column when you have the GearScore (Forever) addon. Click it to sort by GearScore. Groups show their leader's score, and tooltips show every member GearScore knows. Turn it off in Options.
+
 ## 1.0.0
 
 - List yourself or your group from Oak: post, update, and remove a listing without opening Blizzard's window.

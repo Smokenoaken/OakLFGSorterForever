@@ -46,6 +46,7 @@ CreateFrame = function()
     return frame
 end
 load("Data")
+load("GearScore")
 load("Core")
 loader:callback("ADDON_LOADED", "OakLFGSorterForever")
 check(Oak.db.look == "modern" and Oak.db.tutorial == true and Oak.db.autoOpen == false and next(loader.events) == nil, "default off unregisters loader")
@@ -322,5 +323,29 @@ check(LFGBrowseFrame.ActivityDropdown.selectedValues[1] == 7
     and #LFGBrowseFrame.ActivityDropdown.selectedValues == 1, "own listing does not modify native activities")
 completeSearch()
 check(Oak.char.category == 3 and #Oak.char.activities == 2, "last search is saved for this character")
+-- GearScore (Forever)
+local scored = { { id = 1, name = "Ann Oak" }, { id = 2, name = "Bob-Elm" }, { id = 3, name = "Cy Ash" }, { id = 4, name = "Dee Fir" } }
+Oak.AddGearScores(scored)
+check(not Oak.HasGearScore() and scored[1].gearScore == nil, "nothing is read without the addon")
+local gearLoaded = false
+C_AddOns = { IsAddOnLoaded = function(name) return gearLoaded and name == "Gearscore_Forever" end }
+GearscoreForeverDB = { players = {
+    a = { s = 700, i = 55, n = "Ann Oak", t = 20 }, a2 = { s = 400, i = 40, n = "Ann Oak", t = 10 },
+    b = { s = 900, i = 60, n = "Bob Elm", t = time() - 7200, h = 1 }, c = { s = "bad", n = "Cy Ash" }, d = "bad",
+} }
+Oak.AddGearScores(scored)
+check(scored[1].gearScore == nil, "leftover data is ignored while the addon is off")
+gearLoaded = true
+Oak.AddGearScores(scored)
+check(scored[1].gearScore == 700 and scored[2].gearScore == 900 and scored[3].gearScore == nil, "scores match both name forms, newest wins, bad data is skipped")
+local function Order() local text = ""; for _, r in ipairs(scored) do text = text .. r.id end; return text end
+Oak.Sort(scored, "gearScore", true)
+check(Order() == "2134", "highest score first, unknown last")
+Oak.Sort(scored, "gearScore", false)
+check(Order() == "1234", "lowest score first, unknown still last")
+check(Oak.GearScoreText(Oak.GetGearScore("Bob-Elm")) == "GS 900, item level 60 (shared, 2h ago)", "score shows where it came from")
+GearscoreForeverDB = { players = "bad" }
+Oak.AddGearScores(scored)
+check(Oak.HasGearScore() and scored[1].gearScore == nil, "unexpected data gives no scores")
 print(string.format("PASS: %d Forever model, action, and lifecycle checks", checks))
 
