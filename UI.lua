@@ -19,6 +19,8 @@ local columns = {
 local plainWidths = { name = 146, level = 54, activity = 198, size = 106, gearScore = 0, zone = 118, age = 46 }
 local scoreWidths = { name = 146, level = 50, activity = 176, size = 106, gearScore = 50, zone = 98, age = 42 }
 local ACTION_X, ACTION_WIDTH = 670, 87
+-- A listing's note gets the row's lower line to itself, and everything else moves up.
+local NOTED_Y, NOTE_Y = 9, -9
 local roleNames = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
 local classes = { "WARRIOR", "PALADIN", "HUNTER", "SHAMAN", "ROGUE", "DRUID", "PRIEST", "MAGE", "WARLOCK" }
 local armors = { "Cloth", "Leather", "Mail", "Plate" }
@@ -260,12 +262,12 @@ local function Tooltip(row)
     GameTooltip:SetText(result.name)
     GameTooltip:AddLine(result.hasSelf and "Your listing" or result.kind, 0.5, 0.8, 1)
     GameTooltip:AddLine(result.activity, 0.8, 0.8, 0.8, true)
+    if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
     GameTooltip:AddLine((result.kind == "Group" and "Leader zone: " or "Zone: ") .. (result.zone ~= "" and result.zone or "Unknown"), 0.88, 0.77, 0.53)
     if result.kind == "Group" and result.level > 0 then GameTooltip:AddLine("Leader level: " .. result.level, 0.88, 0.77, 0.53) end
     AddKnown(result)
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
-    if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
     if not result.hasSelf then Oak.AddRatingTooltip(result.name, result.kind == "Group" and "Leader: " or "") end
     local saved = not result.hasSelf and Oak.GetGearScore(result.name)
     if saved then GameTooltip:AddLine((result.kind == "Group" and "Leader: " or "") .. Oak.GearScoreText(saved), 0.88, 0.77, 0.53) end
@@ -343,6 +345,20 @@ local function RowAction(row, label, width, callback, options)
     return button
 end
 
+-- Puts a row's text in its columns, on one line above the note when there is one.
+local function PlaceFields(row)
+    for _, text in pairs(row.fields) do
+        local col = text.column
+        text:ClearAllPoints()
+        text:SetPoint("LEFT", col.x + (col.center and 2 or 8), row.noted and NOTED_Y or text.y)
+        text:SetWidth(math.max(1, col.width - (col.center and 4 or 12)))
+    end
+    row.fields.detail:SetPoint("LEFT", columns[1].x + 8, row.fields.detail.y)
+    row.note:ClearAllPoints()
+    row.note:SetPoint("LEFT", columns[3].x + 8, NOTE_Y)
+    row.note:SetWidth(ACTION_X - columns[3].x - 16)
+end
+
 local function MakeRow(parent, index)
     local row = CreateFrame("Button", nil, parent)
     row:SetSize(760, ROW_HEIGHT)
@@ -361,7 +377,9 @@ local function MakeRow(parent, index)
     Field("detail", columns[1], 11, "dim", -9)
     Field("level", columns[2], 13, "body", 0)
     Field("activity", columns[3], 13, "body", 7)
-    Field("note", columns[3], 11, "dim", -9)
+    Field("style", columns[3], 11, "dim", -9)
+    row.note = Text(row, 14, "note")
+    row.note:SetMaxLines(1) -- notes can have line breaks
     Field("gearScore", columns[5], 13, "body", 0)
     Field("zone", columns[6], 13, "body", 0)
     Field("age", columns[7], 13, "dim", 0)
@@ -875,12 +893,7 @@ function Oak.LayoutColumns()
         header:SetShown(col.width > 0)
     end
     for _, row in ipairs(frame.rows) do
-        for _, text in pairs(row.fields) do
-            local col = text.column
-            text:ClearAllPoints()
-            text:SetPoint("LEFT", col.x + (col.center and 2 or 8), text.y)
-            text:SetWidth(math.max(1, col.width - (col.center and 4 or 12)))
-        end
+        PlaceFields(row)
         row.fields.gearScore:SetShown(shown)
     end
 end
@@ -990,7 +1003,7 @@ end
 
 local function RenderRoles(row, result)
     local center = columns[4].x + columns[4].width / 2
-    local slots = Oak.GetRoleSlots(result)
+    local slots, y = Oak.GetRoleSlots(result), row.noted and NOTED_Y or 0
     for _, count in ipairs(row.roleCounts) do count:SetText("") end
     if slots then
         for index, icon in ipairs(row.slots) do
@@ -999,7 +1012,7 @@ local function RenderRoles(row, result)
             if slot then
                 Oak.SetRoleIcon(icon, slot.role, not slot.filled and "open" or nil)
                 icon:ClearAllPoints()
-                icon:SetPoint("CENTER", row, "LEFT", center + (index - (#slots + 1) / 2) * 20, 0)
+                icon:SetPoint("CENTER", row, "LEFT", center + (index - (#slots + 1) / 2) * 20, y)
             end
         end
         return
@@ -1010,7 +1023,7 @@ local function RenderRoles(row, result)
         if role then
             Oak.SetRoleIcon(icon, role)
             icon:ClearAllPoints()
-            icon:SetPoint("CENTER", row, "LEFT", center - 40 + (index - 1) * 34, 0)
+            icon:SetPoint("CENTER", row, "LEFT", center - 40 + (index - 1) * 34, y)
             row.roleCounts[index]:ClearAllPoints()
             row.roleCounts[index]:SetPoint("LEFT", icon, "RIGHT", 1, 0)
             row.roleCounts[index]:SetText(result.roles[role])
@@ -1048,6 +1061,11 @@ function Oak.RenderRows()
         row.result = result
         row:SetShown(result ~= nil)
         if result then
+            local noted = result.note ~= ""
+            if row.noted ~= noted then
+                row.noted = noted
+                PlaceFields(row)
+            end
             row.bg:SetColorTexture(Oak.Color(result.hasSelf and "mine" or index % 2 == 0 and "even" or "odd"))
             row.fields.name:SetText(result.hasSelf and "Your listing" or result.name)
             local color = result.class and RAID_CLASS_COLORS[result.class]
@@ -1056,7 +1074,7 @@ function Oak.RenderRows()
             local detail = Detail(result)
             row.fields.detail:SetText(detail)
             -- A name on its own sits in the middle of the row.
-            local nameY = detail == "" and 0 or 7
+            local nameY = noted and NOTED_Y or detail == "" and 0 or 7
             row.fields.name:ClearAllPoints()
             row.fields.name:SetPoint("LEFT", columns[1].x + 8, nameY)
             row.thumb:ClearAllPoints()
@@ -1074,7 +1092,8 @@ function Oak.RenderRows()
             end
             row.fields.level:SetText(result.level > 0 and result.level or "-")
             row.fields.activity:SetText(result.activity)
-            row.fields.note:SetText(result.note ~= "" and result.note or result.style)
+            row.fields.style:SetText(noted and "" or result.style)
+            row.note:SetText(result.note)
             row.fields.age:SetText(result.age < 60 and "<1m" or math.floor(result.age / 60) .. "m")
             row.fields.gearScore:SetText(result.gearScore or "-")
             row.fields.zone:SetText(result.zone and result.zone ~= "" and result.zone or "Unknown")
@@ -1084,6 +1103,7 @@ function Oak.RenderRows()
             for _, set in ipairs({ row.fields, row.slots, row.roleCounts }) do
                 for _, region in pairs(set) do region:SetAlpha(contact and 0.5 or 1) end
             end
+            row.note:SetAlpha(contact and 0.5 or 1)
             local player = result.kind == "Player" and not result.hasSelf
             local group = result.kind == "Group" and not result.hasSelf
             row.edit:SetShown(result.hasSelf and true or false)

@@ -2,7 +2,7 @@ local Oak, checks = {}, 0
 local function check(value, label) assert(value, label); checks = checks + 1 end
 local function noop() end
 local methods = {}
-for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks", "SetNumeric" }) do methods[key] = noop end
+for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetMaxLines", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks", "SetNumeric" }) do methods[key] = noop end
 local function object()
     return setmetatable({ scripts = {}, events = {}, shown = true, text = "", enabled = true }, { __index = methods })
 end
@@ -464,6 +464,19 @@ row.scripts.OnEnter(row)
 check(table.concat(lines, "\n"):find("On your friends list", 1, true), "tooltip works without names")
 Oak.results[1].known, Oak.results[2].known, Oak.results[1].size = nil, nil, nil
 Oak.Refilter()
+-- Notes get a line of their own along the bottom of the row
+check(row.note.text == "" and row.fields.style.text == "Relaxed" and row.fields.zone.point[3] == 0, "without a note the row is one centered line and the playstyle")
+Oak.results[1].note = "Need one more healer, full clear"
+Oak.Refilter()
+check(row.note.text == "Need one more healer, full clear" and row.fields.style.text == "", "note is shown in full brightness on its own line")
+check(row.fields.zone.point[3] == 9 and row.slots[1].point[5] == 9 and row.fields.name.point[3] == 9 and row.note.point[3] == -9, "everything else moves up")
+check(row.note.point[2] + row.note.width == 662 and row.note.width > 450, "note runs to the buttons")
+lines, Oak.results[1].size = {}, 1
+row.scripts.OnEnter(row)
+check(lines[3] == Oak.results[1].note, "tooltip has the full note near the top")
+Oak.results[1].note, Oak.results[1].size = "", nil
+Oak.Refilter()
+check(row.fields.zone.point[3] == 0 and row.fields.style.point[3] == -9, "the row goes back when its listing has no note")
 -- Hiding players from the row menu
 local searches, realSearch = 0, Oak.Search
 Oak.Search = function() searches = searches + 1 end
@@ -835,7 +848,7 @@ C_AddOns.IsAddOnLoaded = function() return true end
 Oak.frame, Oak.resumed = nil, true
 SlashCmdList.OAKLFGFOREVER("")
 headers, option = Oak.frame.headers, Oak.frame.drawers.options.checks.gearScore
-check(headers.gearScore:IsShown() and option:IsShown(), "GearScore column and option appear with the addon")
+check(not headers.gearScore:IsShown() and option:IsShown() and not option.checked, "with the addon the column is offered but starts off")
 local last = headers.age
 check(last.point[2] + last.width == 669, "columns still end where the buttons start")
 Oak.results = {}
@@ -844,6 +857,13 @@ for index = 1, 3 do
         note = "", style = "", age = 30, roles = { TANK = 1, HEALER = 0, DAMAGER = 0 }, hasSelf = false, searchText = "" }
 end
 wipe(Oak.filters.openRoles); Oak.filters.zone, Oak.filters.myZone, Oak.filters.kind = nil, nil, "All"
+Oak.AddGearScores(Oak.results)
+Oak.Refilter()
+lines, Oak.results[2].size = {}, 1
+Oak.frame.rows[2].scripts.OnEnter(Oak.frame.rows[2])
+check(table.concat(lines, "\n"):find("GS 500", 1, true), "tooltip shows a known score while the column is off")
+option.scripts.OnClick(option)
+check(headers.gearScore:IsShown() and last.point[2] + last.width == 669, "Options turns the column on")
 headers.gearScore.scripts.OnClick(headers.gearScore)
 local shownRows = Oak.frame.rows
 check(shownRows[1].fields.gearScore.text == "800" and shownRows[2].fields.gearScore.text == "500" and shownRows[3].fields.gearScore.text == "-", "first click puts the highest score on top")
