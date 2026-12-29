@@ -15,6 +15,7 @@ leader or invite a solo player using Forever's native group finder flow.
 - A filter for groups with room for your whole group.
 - Hidden players, and listings in other languages.
 - A mark on listings that have a friend (blue) or guildmate (green) in them.
+- A sortable GearScore column when the GearScore (Forever) addon is installed.
 - Class-colored member names, levels, classes, and roles in tooltips.
 - A short tutorial for finding groups and finding players. Turn it off or replay it in Options.
 - A pinned row for your own listing.
@@ -42,6 +43,11 @@ one is missing.
 - Choose a category and one or more activities, then browse the results.
 - All / Groups / Players filters share one list. Your listing stays pinned first.
 - Click column headings to sort; click again to reverse. Scroll for more rows.
+- With GearScore (Forever) installed, a GS column shows the scores that addon has saved.
+  Click GS to put the highest first; players it has no score for show a dash and stay last.
+  Groups use their leader's score, and tooltips show each known member. Oak only reads
+  that addon's saved table (`GearscoreForeverDB.players`, checked against version 1.6.5).
+  Turn the column off with Show GearScore column in Options.
 - In All or Groups, **I can play** shows groups with an opening for any role you
   pick, using Blizzard's reported remaining slots. Missing vacancy data does not
   count as an opening. In Players, the same buttons become **I need a** and match

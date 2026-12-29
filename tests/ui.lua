@@ -146,7 +146,7 @@ function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; re
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
 CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","Skin","UI","Listing","Tutorial","Core","MinimapButton"}) do
+for _,name in ipairs({"Data","GearScore","Skin","UI","Listing","Tutorial","Core","MinimapButton"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -778,5 +778,32 @@ check(resumed == "2:7", "last search runs on first open")
 resumed = nil
 SlashCmdList.OAKLFGFOREVER(""); SlashCmdList.OAKLFGFOREVER("")
 check(resumed == nil, "later opens do not search again")
+-- GearScore column
+local headers, option = Oak.frame.headers, Oak.frame.drawers.options.checks.gearScore
+check(not headers.gearScore:IsShown() and not option:IsShown() and headers.zone.width == 118, "no GearScore column or option without the addon")
+GearscoreForeverDB = { players = { x = { s = 500, i = 50, n = "Player2", t = 4000 }, y = { s = 800, i = 60, n = "Player3", t = 4000 } } }
+C_AddOns.IsAddOnLoaded = function() return true end
+Oak.frame, Oak.resumed = nil, true
+SlashCmdList.OAKLFGFOREVER("")
+headers, option = Oak.frame.headers, Oak.frame.drawers.options.checks.gearScore
+check(headers.gearScore:IsShown() and option:IsShown(), "GearScore column and option appear with the addon")
+local last = headers.age
+check(last.point[2] + last.width == 669, "columns still end where the buttons start")
+Oak.results = {}
+for index = 1, 3 do
+    Oak.results[index] = { id = index, name = "Player" .. index, kind = "Player", class = "DRUID", level = 25, activity = "", zone = "",
+        note = "", style = "", age = 30, roles = { TANK = 1, HEALER = 0, DAMAGER = 0 }, hasSelf = false, searchText = "" }
+end
+wipe(Oak.filters.openRoles); Oak.filters.zone, Oak.filters.myZone, Oak.filters.kind = nil, nil, "All"
+headers.gearScore.scripts.OnClick(headers.gearScore)
+local shownRows = Oak.frame.rows
+check(shownRows[1].fields.gearScore.text == "800" and shownRows[2].fields.gearScore.text == "500" and shownRows[3].fields.gearScore.text == "-", "first click puts the highest score on top")
+option.scripts.OnClick(option)
+check(not headers.gearScore:IsShown() and not shownRows[1].fields.gearScore:IsShown() and Oak.sortKey == "age" and headers.zone.width == 118, "turning it off restores the columns and sort")
+option.scripts.OnClick(option)
+check(headers.gearScore:IsShown() and shownRows[1].fields.gearScore:IsShown(), "it can be turned back on")
+Oak.char.sortKey, Oak.db.gearScore, Oak.frame = "gearScore", false, nil
+SlashCmdList.OAKLFGFOREVER("")
+check(Oak.sortKey == "age", "a saved GearScore sort falls back when the column is gone")
 print(string.format("PASS: %d UI startup, menu, scrolling, and state checks (mock frames)",checks))
 

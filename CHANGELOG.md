@@ -7,6 +7,7 @@
 - Also search for listings in other languages.
 - Listings with a friend or guildmate in them have a colored bar and say Friend or Guild under the name. Point at the row for details.
 - Right-click a row to whisper, invite, or hide.
+- New GS column when you have the GearScore (Forever) addon. Click it to sort by GearScore. Groups show their leader's score, and tooltips show every member GearScore knows. Turn it off in Options.
 
 ## 1.0.0
 
