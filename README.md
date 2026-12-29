@@ -11,7 +11,9 @@ leader or invite a solo player using Forever's native group finder flow.
 - One sortable list with All, Groups, and Players filters.
 - Modern and classic looks, switchable in Options, with a choice of accent colors.
 - Open party spots drawn on every group, and Whisper or Invite on every row.
-- Role, activity, zone, class, armor, text, and new-player-friendly filtering.
+- Role, activity, level, zone, class, armor, playstyle, text, and new-player-friendly filtering.
+- A filter for groups with room for your whole group.
+- Hidden players, and listings in other languages.
 - Class-colored member names, levels, classes, and roles in tooltips.
 - A short tutorial for finding groups and finding players. Turn it off or replay it in Options.
 - A pinned row for your own listing.
@@ -43,9 +45,15 @@ one is missing.
   pick, using Blizzard's reported remaining slots. Missing vacancy data does not
   count as an opening. In Players, the same buttons become **I need a** and match
   advertised roles. The two selections are kept separately.
-- **Filters** holds zone, class, armor, new-player-friendly, and Group already has,
-  which requires every role you pick. Active filters appear as tags; click one to
+- **Filters** holds level, zone, class, armor, playstyle, new-player-friendly, and Group
+  already has, which requires every role you pick. Active filters appear as tags; click one to
   remove it. Your own listing stays pinned.
+- Level filters use a group leader's level. Listings with an unknown level are left out.
+- **Has room for my whole group** works while you're in a group. For parties it also checks
+  that every role your members have picked is open. Listings of unknown size are left out.
+- Right-click a row to hide that player or that leader's groups on all your characters.
+  Undo it with the Hidden button in Filters.
+- The language button in Filters adds languages to your own and searches again.
 - Options switches the role icons between outlined ones and Blizzard's.
 - Faded role icons are spots a group still needs. Listings larger than a party
   show role totals instead.

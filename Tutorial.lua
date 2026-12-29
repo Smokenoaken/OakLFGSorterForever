@@ -32,7 +32,7 @@ local pickDungeon = {
 }
 local narrow = {
     shared = true, title = "Narrow the list", x = 440, y = -122,
-    text = "Filters has zones, classes, armor, and more. Click a column heading to sort by it. Filters and other panels open beside the window. To have them cover the list instead, change that at the bottom of Filters.",
+    text = "Filters has levels, zones, classes, playstyles, and more. Click a column heading to sort by it. Filters and other panels open beside the window. To have them cover the list instead, change that at the bottom of Filters.",
     outline = Around(function(frame) return frame.filterButton end),
 }
 local listYourself = {
@@ -62,7 +62,7 @@ Oak.tutorialPaths = {
             text = "The Groups tab shows parties looking for more players. Pick the roles you can play to see only groups with an open spot for you.",
             outline = Around(function(frame) return frame.kindButtons.Group end, lastRole) },
         { kind = "Group", title = "Check the open spots", x = 70, y = -200,
-            text = "Colored icons are players already in the group. Faded icons are spots it still needs. Point at a row to see who is in it.",
+            text = "Colored icons are players already in the group. Faded icons are spots it still needs. Point at a row to see who is in it, or right-click it for more, such as hiding its leader.",
             outline = RolesColumn },
         { kind = "Group", title = "Ask to join", x = 330, y = -200,
             text = "Whisper messages the group's leader. If you save a message in Options, it sends as soon as you click. Otherwise you type your own. Dimmed rows with a check are people you contacted in the last two hours.",

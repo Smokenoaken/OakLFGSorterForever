@@ -1,3 +1,12 @@
+## Unreleased
+
+- Filter by level range. Groups go by their leader's level, which the Level column now shows.
+- Filter by playstyle.
+- When you're in a group, show only groups with room for all of you, including your group's picked roles.
+- Hide a player or a group leader by right-clicking a row. Bring them back from Filters.
+- Also search for listings in other languages.
+- Right-click a row to whisper, invite, or hide.
+
 ## 1.0.0
 
 - List yourself or your group from Oak: post, update, and remove a listing without opening Blizzard's window.

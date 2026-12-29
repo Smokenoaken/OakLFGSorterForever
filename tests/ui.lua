@@ -2,7 +2,7 @@ local Oak, checks = {}, 0
 local function check(value, label) assert(value, label); checks = checks + 1 end
 local function noop() end
 local methods = {}
-for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks" }) do methods[key] = noop end
+for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks", "SetNumeric" }) do methods[key] = noop end
 local function object()
     return setmetatable({ scripts = {}, events = {}, shown = true, text = "", enabled = true }, { __index = methods })
 end
@@ -119,6 +119,7 @@ time=function() return 5000 end
 local clock=100
 GetTime=function() return clock end
 local inGroup, isLeader = false, false
+GetLocale=function() return "enUS" end
 IsInGroup=function() return inGroup end
 UnitIsGroupLeader=function() return isLeader end
 GetNumGroupMembers=function() return 3 end
@@ -348,12 +349,36 @@ for _, key in ipairs({ "DRUID", "Leather", "friendly" }) do checks_[key].scripts
 check(Oak.filters.classes.DRUID and Oak.filters.armor.Leather and Oak.filters.friendly, "panel checkboxes update filters")
 check(checks_.DRUID.checked and Oak.frame.filterButton.label.text == "Filters (3)", "panel state shown")
 for _, class in ipairs({ "MAGE", "PRIEST", "ROGUE" }) do checks_[class].scripts.OnClick(checks_[class]) end
+check(#Oak.GetFilterTags() == 6, "six tags so far")
+local levelBoxes = drawers.filters.levels
+levelBoxes.minLevel:SetText("40")
+check(Oak.filters.minLevel == 40 and Oak.GetFilterTags()[1].label == "Level 40+", "lowest level alone")
+levelBoxes.maxLevel:SetText("35")
+check(Oak.GetFilterTags()[1].label == "Level 35-40", "level range reads low to high")
+Oak.GetFilterTags()[1].remove()
+check(not Oak.filters.minLevel and not Oak.filters.maxLevel and levelBoxes.maxLevel.text == "", "level tag empties both boxes")
+checks_.style2.scripts.OnClick(checks_.style2)
+check(Oak.filters.styles[2] and Oak.GetFilterTags()[6].label == "Style2", "playstyle filter")
+Oak.filters.styles[2] = nil
+checks_.fits.scripts.OnClick(checks_.fits)
+check(Oak.filters.fits and #Oak.GetFilterTags() == 6 and not checks_.fits.enabled, "group room waits until you are in a group")
+inGroup = true
+Oak.Render()
+check(Oak.GetFilterTags()[6].label == "Fits my group" and checks_.fits.enabled, "group room applies in a group")
+inGroup = false
+checks_.style3.scripts.OnClick(checks_.style3)
+levelBoxes.minLevel:SetText("12")
+Oak.filters.styles[3] = nil
+Oak.ClearLevels()
+Oak.filters.fits = nil
+Oak.Refilter()
 local shownTags, lastTag = 0, nil
 for _, chip in ipairs(Oak.frame.chips) do if chip:IsShown() then shownTags, lastTag = shownTags + 1, chip end end
 check(lastTag.tag.label == 7 - shownTags .. " more", "extra tags collapse")
 Oak.frame.clearFilters.scripts.OnClick()
 check(Oak.filters.kind == "All" and not next(Oak.filters.openRoles) and not next(Oak.filters.playerRoles)
-    and not next(Oak.filters.classes) and not next(Oak.filters.armor) and not Oak.filters.friendly, "clear all resets every filter")
+    and not next(Oak.filters.classes) and not next(Oak.filters.armor) and not next(Oak.filters.styles) and not Oak.filters.minLevel
+    and levelBoxes.minLevel.text == "" and not Oak.filters.fits and not Oak.filters.friendly, "clear all resets every filter")
 check(not checks_.DRUID.checked and not Oak.frame.clearFilters:IsShown(), "cleared filters reset visible controls")
 Oak.ToggleDrawer("filters")
 Oak.results={}
@@ -368,6 +393,35 @@ check(Oak.frame.status.text == "0 groups, 20 players" and Oak.frame.kindButtons.
 local row = Oak.frame.rows[1]
 check(row.invite:IsShown() and row.message:IsShown() and not row.whisper:IsShown() and not row.edit:IsShown(), "player row actions")
 check(row.slots[1]:IsShown() and row.slots[2]:IsShown() and not row.slots[3]:IsShown(), "offered roles drawn")
+-- Hiding players from the row menu
+local searches, realSearch = 0, Oak.Search
+Oak.Search = function() searches = searches + 1 end
+check(not drawers.filters.hidden.enabled, "nobody hidden at first")
+row.scripts.OnMouseDown(row)
+row.scripts.OnClick(row, "LeftButton")
+check(not menuItems["Hide this player"], "left click opens no menu")
+row.scripts.OnClick(row, "RightButton")
+menuItems["Hide this player"]()
+check(Oak.db.hidden.Player1 and Oak.visible[1].name == "Player2" and Oak.playerCount == 19 and Oak.loadedPlayers == 19, "hidden player leaves the list and totals")
+check(Oak.frame.notice.text:find("Undo it in Filters", 1, true), "hiding says how to undo it")
+Oak.ToggleDrawer("filters", true)
+check(drawers.filters.hidden.enabled and drawers.filters.hidden.label.text == "Hidden (1)", "filters count hidden players")
+Oak.ShowHiddenMenu(row)
+menuItems.Player1()
+check(not next(Oak.db.hidden) and Oak.playerCount == 20, "hidden player can be shown again")
+Oak.HidePlayer("Player1"); Oak.HidePlayer("Player2")
+Oak.ShowHiddenMenu(row)
+menuItems["Show everyone"]()
+check(not next(Oak.db.hidden) and Oak.playerCount == 20, "everyone can be shown again")
+Oak.ShowLanguageMenu(row)
+check(menuItems["Deutsch"] and not menuItems["English"], "other languages offered")
+menuItems["Deutsch"]()
+check(Oak.char.languages.deDE and searches == 1 and drawers.filters.languages.label.text == "Languages (2)", "another language searches again")
+menuItems["Only English"]()
+check(not next(Oak.char.languages) and searches == 2 and drawers.filters.languages.label.text == "My language", "back to your own language")
+Oak.Search = realSearch
+Oak.ToggleDrawer("filters", false)
+row = Oak.frame.rows[1]
 local invited, whispered
 Oak.Invite = function(id) invited = id; return true end
 Oak.Whisper = function(id) whispered = id end

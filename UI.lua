@@ -18,6 +18,10 @@ local ACTION_X, ACTION_WIDTH = 670, 87
 local roleNames = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
 local classes = { "WARRIOR", "PALADIN", "HUNTER", "SHAMAN", "ROGUE", "DRUID", "PRIEST", "MAGE", "WARLOCK" }
 local armors = { "Cloth", "Leather", "Mail", "Plate" }
+local languageNames = {
+    enUS = "English", deDE = "Deutsch", esES = "Español (EU)", esMX = "Español (Latinoamérica)", frFR = "Français",
+    itIT = "Italiano", koKR = "한국어", ptBR = "Português", ruRU = "Русский", zhCN = "简体中文", zhTW = "繁體中文",
+}
 
 local function ClassName(class)
     return class and (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class) or ""
@@ -35,9 +39,21 @@ end
 function Oak.ClearFilters()
     local filters = Oak.filters
     filters.kind, filters.friendly, filters.zone, filters.myZone = "All", false, nil, nil
-    for _, set in ipairs({ filters.roles, filters.openRoles, filters.playerRoles, filters.classes, filters.armor }) do wipe(set) end
+    filters.fits = nil
+    for _, set in ipairs({ filters.roles, filters.openRoles, filters.playerRoles, filters.classes, filters.armor, filters.styles }) do wipe(set) end
+    Oak.ClearLevels()
     Oak.frame.search:SetText("")
     Oak.Refilter()
+end
+
+-- The boxes are the source of the level filter, so clearing them clears it.
+function Oak.ClearLevels()
+    for _, box in pairs(Oak.frame.drawers.filters.levels) do box:SetText("") end
+end
+
+local function LevelLabel(low, high)
+    if low and high then return "Level " .. math.min(low, high) .. "-" .. math.max(low, high) end
+    return low and "Level " .. low .. "+" or "Level 1-" .. high
 end
 
 -- Filters chosen in the panel, shown as removable tags above the list.
@@ -52,11 +68,18 @@ function Oak.GetFilterTags()
     if filters.myZone or filters.zone then
         Add(filters.myZone and "My zone" or filters.zone, function() filters.zone, filters.myZone = nil, nil end)
     end
+    if filters.minLevel or filters.maxLevel then Add(LevelLabel(filters.minLevel, filters.maxLevel), Oak.ClearLevels) end
     for _, class in ipairs(classes) do
         if filters.classes[class] then Add(ClassName(class), function() filters.classes[class] = nil end) end
     end
     for _, armor in ipairs(armors) do
         if filters.armor[armor] then Add(armor, function() filters.armor[armor] = nil end) end
+    end
+    for _, style in ipairs(Oak.playstyles) do
+        if filters.styles[style] then Add(GetGeneralPlaystyleString(style), function() filters.styles[style] = nil end) end
+    end
+    if filters.fits and filters.kind ~= "Player" and IsInGroup(LE_PARTY_CATEGORY_HOME) then
+        Add("Fits my group", function() filters.fits = nil end)
     end
     if filters.friendly then Add("New players welcome", function() filters.friendly = false end) end
     return tags
@@ -142,6 +165,33 @@ function Oak.ShowZoneMenu(owner)
     end)
 end
 
+function Oak.ShowLanguageMenu(owner)
+    if Oak.IsSearching() then return end
+    MenuUtil.CreateContextMenu(owner, function(_, menu)
+        local own = Oak.OwnLanguage()
+        menu:CreateTitle("Also show listings in")
+        menu:CreateButton("Only " .. (languageNames[own] or "my language"), function() Oak.SelectLanguage() end)
+        for _, language in ipairs(Oak.GetLanguages()) do
+            if language ~= own then
+                menu:CreateCheckbox(languageNames[language] or language, function() return Oak.char.languages[language] end,
+                    function() Oak.SelectLanguage(language) end)
+            end
+        end
+    end)
+end
+
+function Oak.ShowHiddenMenu(owner)
+    MenuUtil.CreateContextMenu(owner, function(_, menu)
+        menu:CreateTitle("Click a player to show them again")
+        menu:SetScrollMode(360)
+        local names = {}
+        for name in pairs(Oak.db.hidden) do names[#names + 1] = name end
+        table.sort(names)
+        for _, name in ipairs(names) do menu:CreateButton(name, function() Oak.ShowPlayer(name) end) end
+        if #names > 1 then menu:CreateButton("Show everyone", function() Oak.ShowPlayer() end) end
+    end)
+end
+
 function Oak.ShowSupporters()
     if Oak.supporters then Oak.supporters:Show(); return end
     local panel = CreateFrame("Frame", "OakLFGSorterForeverSupporters", UIParent, "BackdropTemplate")
@@ -186,6 +236,7 @@ local function Tooltip(row)
     GameTooltip:AddLine(result.hasSelf and "Your listing" or result.kind, 0.5, 0.8, 1)
     GameTooltip:AddLine(result.activity, 0.8, 0.8, 0.8, true)
     GameTooltip:AddLine((result.kind == "Group" and "Leader zone: " or "Zone: ") .. (result.zone ~= "" and result.zone or "Unknown"), 0.88, 0.77, 0.53)
+    if result.kind == "Group" and result.level > 0 then GameTooltip:AddLine("Leader level: " .. result.level, 0.88, 0.77, 0.53) end
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
     if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
@@ -215,6 +266,7 @@ local function Tooltip(row)
             if member.areaName and member.areaName ~= "" then GameTooltip:AddLine("  " .. member.areaName, 0.7, 0.7, 0.7) end
         end
     end
+    if not result.hasSelf then GameTooltip:AddLine("Right-click for more", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
 end
 
@@ -229,6 +281,21 @@ local function Invite(result)
         Oak.MarkContact(result.name, "Invited")
     end
     Oak.Render()
+end
+
+function Oak.ShowRowMenu(row)
+    local result = row.result
+    if not result or result.hasSelf then return end
+    MenuUtil.CreateContextMenu(row, function(_, menu)
+        menu:CreateTitle(result.name)
+        if not Oak.IsSearching() and not Oak.ListingsLocked() then
+            menu:CreateButton("Whisper", function() Whisper(result) end)
+            if result.kind == "Player" and Oak.GetInviteAction(result.id) then
+                menu:CreateButton("Invite", function() Invite(result) end)
+            end
+        end
+        menu:CreateButton(result.kind == "Group" and "Hide this leader's groups" or "Hide this player", function() Oak.HidePlayer(result.name) end)
+    end)
 end
 
 -- The list can re-sort under the cursor, so an action only runs when the row
@@ -283,9 +350,13 @@ local function MakeRow(parent, index)
     row.message:SetPoint("LEFT", ACTION_X, 0)
     row.invite:SetPoint("LEFT", ACTION_X + 33, 0)
     row:SetScript("OnMouseDown", function(self) self.pressed = self.result and self.result.id end)
-    row:SetScript("OnDoubleClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        if button == "RightButton" and self.result and self.pressed == self.result.id then Oak.ShowRowMenu(self) end
+    end)
+    row:SetScript("OnDoubleClick", function(self, button)
         local result = self.result
-        if not result or result.hasSelf or Oak.IsSearching() then return end
+        if button == "RightButton" or not result or result.hasSelf or Oak.IsSearching() then return end
         if self.pressed ~= result.id then return end
         if result.kind == "Group" then Whisper(result) else Invite(result) end
     end)
@@ -400,8 +471,28 @@ local function BuildFilters(frame)
         drawer.roles[role] = button
     end
     Heading(drawer, "Zone", -108)
-    frame.zone = Button(drawer, "All zones", DRAWER_WIDTH - MARGIN * 2, Oak.ShowZoneMenu, { arrow = true })
+    frame.zone = Button(drawer, "All zones", 150, Oak.ShowZoneMenu, { arrow = true })
     frame.zone:SetPoint("TOPLEFT", MARGIN, -126)
+    Heading(drawer, "Level", -108):SetPoint("TOPLEFT", MARGIN + 162, -108)
+    drawer.levels = {}
+    for index, key in ipairs({ "minLevel", "maxLevel" }) do
+        local box = Oak.Input(drawer, index == 1 and "Min" or "Max", 2)
+        box:SetNumeric(true)
+        box:SetWidth(52)
+        box:SetPoint("TOPLEFT", MARGIN + 162 + (index - 1) * 62, -126)
+        box:SetText(Oak.filters[key] or "")
+        box.placeholder:SetShown(not Oak.filters[key])
+        box:SetScript("OnTextChanged", function(self)
+            local level = tonumber(self:GetText())
+            self.placeholder:SetShown(self:GetText() == "")
+            Oak.filters[key] = level and level > 0 and level or nil
+            Oak.Refilter()
+        end)
+        drawer.levels[key] = box
+    end
+    local dash = Text(drawer, 13, "dim", "CENTER")
+    dash:SetPoint("TOPLEFT", MARGIN + 215, -133)
+    dash:SetText("-")
     local function Add(key, label, width, x, y, get, toggle, color)
         local check = Check(drawer, label, width, get, toggle, color)
         check:SetPoint("TOPLEFT", MARGIN + x, y)
@@ -412,17 +503,30 @@ local function BuildFilters(frame)
         Add(class, ClassName(class), 90, (index - 1) % 3 * 93, -186 - math.floor((index - 1) / 3) * 26,
             function() return Oak.filters.classes[class] end, function() Toggle(Oak.filters.classes, class) end, RAID_CLASS_COLORS[class])
     end
-    Heading(drawer, "Armor", -278)
+    Heading(drawer, "Armor", -272)
     for index, armor in ipairs(armors) do
-        Add(armor, armor, 90, (index - 1) % 3 * 93, -296 - math.floor((index - 1) / 3) * 26,
+        Add(armor, armor, 68, (index - 1) * 70, -289,
             function() return Oak.filters.armor[armor] end, function() Toggle(Oak.filters.armor, armor) end)
     end
-    Heading(drawer, "Listing", -362)
-    Add("friendly", "New players welcome", 270, 0, -380, function() return Oak.filters.friendly end, function()
+    Heading(drawer, "Playstyle", -324)
+    for index, style in ipairs(Oak.playstyles) do
+        Add("style" .. style, GetGeneralPlaystyleString(style), 134, (index - 1) % 2 * 140, -341 - math.floor((index - 1) / 2) * 26,
+            function() return Oak.filters.styles[style] end, function() Toggle(Oak.filters.styles, style) end)
+    end
+    Heading(drawer, "Listing", -402)
+    Add("fits", "Has room for my whole group", 270, 0, -445, function() return Oak.filters.fits end, function()
+        Oak.filters.fits = not Oak.filters.fits or nil
+        Oak.Refilter()
+    end)
+    drawer.languages = Button(drawer, "", 134, Oak.ShowLanguageMenu, { arrow = true })
+    drawer.languages:SetPoint("TOPLEFT", MARGIN, -476)
+    drawer.hidden = Button(drawer, "", 134, Oak.ShowHiddenMenu, { arrow = true })
+    drawer.hidden:SetPoint("TOPRIGHT", -MARGIN, -476)
+    Add("friendly", "New players welcome", 270, 0, -419, function() return Oak.filters.friendly end, function()
         Oak.filters.friendly = not Oak.filters.friendly
         Oak.Refilter()
     end)
-    Add("beside", "Open panels beside the window", 270, 0, -414, function() return Oak.db.panelsBeside end, function()
+    Add("beside", "Open panels beside the window", 270, 0, -512, function() return Oak.db.panelsBeside end, function()
         Oak.db.panelsBeside = not Oak.db.panelsBeside
         Oak.LayoutDrawers()
         Oak.SyncTutorial()
@@ -943,6 +1047,14 @@ function Oak.Render()
             button:SetEnabled(filters.kind ~= "Player")
         end
         for _, check in pairs(drawer.checks) do check:Refresh() end
+        drawer.checks.fits:SetEnabled(filters.kind ~= "Player" and IsInGroup(LE_PARTY_CATEGORY_HOME))
+        local languages, hidden = 0, 0
+        for _ in pairs(Oak.char.languages) do languages = languages + 1 end
+        for _ in pairs(Oak.db.hidden) do hidden = hidden + 1 end
+        drawer.languages.label:SetText(languages > 0 and "Languages (" .. languages + 1 .. ")" or "My language")
+        drawer.languages:SetEnabled(not searching and not Oak.retryCooldown and not locked)
+        drawer.hidden.label:SetText(hidden > 0 and "Hidden (" .. hidden .. ")" or "No one hidden")
+        drawer.hidden:SetEnabled(hidden > 0)
         drawer.done:SetShown(not Oak.panelSide)
         drawer.done.label:SetText("Show " .. Oak.groupCount + Oak.playerCount)
     end

@@ -12,6 +12,7 @@ Oak.roleTextures = {
     HEALER = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedHealer.tga",
     DAMAGER = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-NeedDamager.tga",
 }
+Oak.playstyles = { 1, 2, 3, 4 } -- Enum.LFGEntryGeneralPlaystyle, without None
 Oak.classArmor = { WARRIOR="Plate", PALADIN="Plate", HUNTER="Mail", SHAMAN="Mail", ROGUE="Leather", DRUID="Leather", PRIEST="Cloth", MAGE="Cloth", WARLOCK="Cloth" }
 
 local function GetPlayerArmor(player)
@@ -59,12 +60,12 @@ function Oak.ReadResult(id)
         id = id, name = info.leaderName or RETRIEVING_DATA,
         class = player and player.classFilename,
         armor = GetPlayerArmor(player),
-        level = solo and player and player.level or 0,
+        level = player and player.level or 0, -- a group shows its leader's level
         zone = player and player.areaName or "",
         size = info.numMembers, maxPlayers = maxPlayers, kind = solo and "Player" or "Group",
         activity = table.concat(activities, ", "), activityNames = activities, activityIDs = activityIDs,
         note = info.comment or "",
-        style = style or "", age = info.age or 0, roles = roles, memberCounts = counts,
+        style = style or "", styleID = info.generalPlaystyle, age = info.age or 0, roles = roles, memberCounts = counts,
         hasSelf = info.hasSelf, friendly = info.newPlayerFriendly,
     }
     result.searchText = string.lower(table.concat({ result.name, result.activity, result.note, result.style, result.zone }, " "))
@@ -91,8 +92,54 @@ function Oak.GetRoleSlots(result)
     return slots
 end
 
+-- Forever's two-part names are unique across a region and have no realm, but the game
+-- sometimes adds a realm suffix. Dropping it gives one key for a person everywhere.
+function Oak.FullName(name) return name:match("^[^-]+") or name end
+
+function Oak.IsHidden(result)
+    return not result.hasSelf and Oak.db.hidden[Oak.FullName(result.name)] ~= nil
+end
+
+-- Players in your group and the roles they have picked, or nil when you are alone.
+local function GetMyGroup()
+    if not IsInGroup(LE_PARTY_CATEGORY_HOME) then return end
+    local size, raid, roles = GetNumGroupMembers(LE_PARTY_CATEGORY_HOME), IsInRaid(), {}
+    for index = 1, size do
+        local unit = raid and "raid" .. index or index == size and "player" or "party" .. index
+        local role = UnitGroupRolesAssigned(unit)
+        if role and role ~= "NONE" then roles[role] = (roles[role] or 0) + 1 end
+    end
+    return size, roles
+end
+
+-- Whether a group has room for your whole group. Role openings only count for parties,
+-- because raids don't have fixed role spots. Unknown sizes don't count as room.
+function Oak.FitsMyGroup(result, size, roles)
+    if result.kind ~= "Group" then return true end
+    if not result.maxPlayers or result.maxPlayers - result.size < size then return false end
+    if result.maxPlayers <= 5 then
+        for role, count in pairs(roles) do
+            if (result.memberCounts and result.memberCounts[role .. "_REMAINING"] or 0) < count then return false end
+        end
+    end
+    return true
+end
+
+local function InLevelRange(level, low, high)
+    if not low and not high then return true end
+    if low and high and low > high then low, high = high, low end
+    return level > 0 and level >= (low or 1) and level <= (high or level)
+end
+
 function Oak.Matches(result, filters)
     if not result.hasSelf then
+        if Oak.IsHidden(result) then return false end
+        if not InLevelRange(result.level, filters.minLevel, filters.maxLevel) then return false end
+        if filters.styles and next(filters.styles) and not filters.styles[result.styleID] then return false end
+        if filters.fits then
+            local size, roles = GetMyGroup()
+            if size and not Oak.FitsMyGroup(result, size, roles) then return false end
+        end
         if filters.kind ~= "All" and filters.kind ~= result.kind then return false end
         if filters.kind == "Player" then
             if filters.playerRoles and next(filters.playerRoles) then

@@ -4,7 +4,7 @@ BINDING_NAME_OAKLFGSORTERFOREVER_TOGGLE = "Open / Close Sorter"
 local events = {
     "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_UPDATED",
     "LFG_LIST_SEARCH_FAILED", "LFG_LIST_ACTIVE_ENTRY_UPDATE",
-    "LFG_LIST_AVAILABILITY_UPDATE", "GROUP_ROSTER_UPDATE",
+    "LFG_LIST_AVAILABILITY_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "ENCOUNTER_START", "ENCOUNTER_END",
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
@@ -56,6 +56,49 @@ function Oak.SearchActiveEntry()
     Oak.Search()
 end
 
+-- Languages the game can search in. Forever's finder has no control for this, so the list
+-- falls back to every language the search accepts.
+function Oak.GetLanguages()
+    local available = C_LFGList.GetAvailableLanguageSearchFilter and C_LFGList.GetAvailableLanguageSearchFilter()
+    if available and #available > 0 then return available end
+    return { "enUS", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
+end
+
+function Oak.OwnLanguage()
+    local locale = GetLocale()
+    return locale == "enGB" and "enUS" or locale
+end
+
+-- nil leaves the choice to the game, which shows your own language.
+local function SearchLanguages()
+    if not next(Oak.char.languages) then return end
+    local languages = { [Oak.OwnLanguage()] = true }
+    for language in pairs(Oak.char.languages) do languages[language] = true end
+    return languages
+end
+
+-- Adds or removes a language and searches again. Without one, goes back to your own only.
+function Oak.SelectLanguage(language)
+    if Oak.IsSearching() or Oak.retryCooldown or Oak.ListingsLocked() then return end
+    if language then Oak.char.languages[language] = not Oak.char.languages[language] or nil
+    else wipe(Oak.char.languages) end
+    Oak.Search()
+    Oak.Render()
+end
+
+function Oak.HidePlayer(name)
+    Oak.db.hidden[Oak.FullName(name)] = time()
+    Oak.notice = name .. " is hidden. Undo it in Filters."
+    Oak.Refilter(false)
+end
+
+-- Without a name, everyone is shown again.
+function Oak.ShowPlayer(fullName)
+    if fullName then Oak.db.hidden[fullName] = nil else wipe(Oak.db.hidden) end
+    Oak.notice = nil
+    Oak.Refilter(false)
+end
+
 function Oak.IsSearching()
     return Oak.retryPending or (LFGBrowseFrame and LFGBrowseFrame.searching)
 end
@@ -77,7 +120,7 @@ function Oak.Search()
         Oak.retryCooldown = nil
         Oak.Render()
     end)
-    C_LFGList.Search(category, 0, 0, nil, false, nil, activities)
+    C_LFGList.Search(category, 0, 0, SearchLanguages(), false, nil, activities)
     Oak.Render()
 end
 
@@ -95,7 +138,7 @@ function Oak.Refilter(resetScroll)
     Oak.groupCount, Oak.playerCount = 0, 0
     Oak.loadedGroups, Oak.loadedPlayers = 0, 0
     for _, result in ipairs(Oak.results) do
-        if not result.hasSelf then
+        if not result.hasSelf and not Oak.IsHidden(result) then
             if result.kind == "Group" then Oak.loadedGroups = Oak.loadedGroups + 1
             else Oak.loadedPlayers = Oak.loadedPlayers + 1 end
         end
@@ -152,6 +195,8 @@ function Oak.OnEvent(_, event, id)
                 break
             end
         end
+        Oak.Refilter(false)
+    elseif (event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ROLES_ASSIGNED") and Oak.filters.fits then
         Oak.Refilter(false)
     else
         Oak.Render()
@@ -274,9 +319,9 @@ local function LoadCharacter()
     OakLFGSorterForeverCharDB = OakLFGSorterForeverCharDB or {}
     local char = OakLFGSorterForeverCharDB
     Oak.char = char
-    for _, key in ipairs({ "filters", "contacts", "listing", "savedListings" }) do char[key] = char[key] or {} end
+    for _, key in ipairs({ "filters", "contacts", "listing", "savedListings", "languages" }) do char[key] = char[key] or {} end
     char.filters.kind = char.filters.kind or "All"
-    for _, key in ipairs({ "roles", "openRoles", "playerRoles", "classes", "armor" }) do
+    for _, key in ipairs({ "roles", "openRoles", "playerRoles", "classes", "armor", "styles" }) do
         char.filters[key] = char.filters[key] or {}
     end
     char.listing.activities = char.listing.activities or {}
@@ -309,6 +354,7 @@ loader:SetScript("OnEvent", function(self, _, name)
         -- Earlier versions had one message for both kinds of listing.
         Oak.db.whispers = Oak.db.whispers or { Group = Oak.db.customWhisper or "", Player = Oak.db.customWhisper or "" }
         Oak.db.customWhisper = nil
+        Oak.db.hidden = Oak.db.hidden or {}
         LoadCharacter()
         whispers:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
         if Oak.db.panelsBeside == nil then Oak.db.panelsBeside = true end
