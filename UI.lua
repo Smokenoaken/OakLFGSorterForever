@@ -228,6 +228,26 @@ StaticPopupDialogs["OAK_LFG_FOREVER_URL"] = {
     EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
 }
 
+-- Says who you know in a listing, by name when the game gives names.
+local function AddKnown(result)
+    if not result.known then return end
+    local friends, guild = {}, {}
+    if C_LFGList.GetSearchResultFriends and not Oak.ListingsLocked() then
+        local bnet, characters, guildmates = C_LFGList.GetSearchResultFriends(result.id)
+        for _, list in ipairs({ bnet or {}, characters or {} }) do
+            for _, name in ipairs(list) do friends[#friends + 1] = name end
+        end
+        guild = guildmates or guild
+    end
+    local solo = result.kind == "Player"
+    if result.known ~= "guild" then
+        GameTooltip:AddLine(#friends > 0 and "Friends: " .. table.concat(friends, ", ") or solo and "On your friends list" or "Has a friend of yours", 0.51, 0.77, 1, true)
+    end
+    if result.known ~= "friend" then
+        GameTooltip:AddLine(#guild > 0 and "Guild: " .. table.concat(guild, ", ") or solo and "In your guild" or "Has a guildmate", 0.25, 1, 0.25, true)
+    end
+end
+
 local function Tooltip(row)
     local result = row.result
     if not result then return end
@@ -237,6 +257,7 @@ local function Tooltip(row)
     GameTooltip:AddLine(result.activity, 0.8, 0.8, 0.8, true)
     GameTooltip:AddLine((result.kind == "Group" and "Leader zone: " or "Zone: ") .. (result.zone ~= "" and result.zone or "Unknown"), 0.88, 0.77, 0.53)
     if result.kind == "Group" and result.level > 0 then GameTooltip:AddLine("Leader level: " .. result.level, 0.88, 0.77, 0.53) end
+    AddKnown(result)
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
     if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
@@ -338,6 +359,10 @@ local function MakeRow(parent, index)
         row.slots[slot]:SetSize(17, 17)
     end
     for slot = 1, 3 do row.roleCounts[slot] = Text(row, 11, "body") end
+    row.known = row:CreateTexture(nil, "ARTWORK")
+    row.known:SetPoint("TOPLEFT", 0, -1)
+    row.known:SetPoint("BOTTOMLEFT", 0, 1)
+    row.known:SetWidth(3)
     row.contacted = Icon(row, "Check", 12, "accent")
     row.contacted:SetPoint("LEFT", columns[1].width - 14, -9)
     local compact = { style = "action", height = 26 }
@@ -921,7 +946,21 @@ local function RenderRoles(row, result)
     end
 end
 
+-- Battle.net blue for friends and guild chat green for guildmates. A bar at the left edge
+-- makes the row stand out while scrolling, and the word under the name says why.
+local knownMarks = {
+    friend = { label = "Friend", color = { 0.51, 0.77, 1 }, hex = "82c5ff" },
+    guild = { label = "Guild", color = { 0.25, 1, 0.25 }, hex = "40ff40" },
+    both = { label = "Friend+Guild", color = { 0.51, 0.77, 1 }, hex = "82c5ff" },
+}
+
 local function Detail(result)
+    if result.known then
+        local text = result.kind == "Player" and ClassName(result.class)
+            or result.maxPlayers and string.format("%d of %d", result.size, result.maxPlayers) or "Group of " .. result.size
+        local mark = knownMarks[result.known]
+        return string.format("|cff%s%s|r, %s", mark.hex, mark.label, text)
+    end
     if result.kind == "Player" then return ClassName(result.class) end
     if result.maxPlayers and result.maxPlayers >= result.size then
         return string.format("Group, %d of %d", result.size, result.maxPlayers)
@@ -943,6 +982,11 @@ function Oak.RenderRows()
             if color then row.fields.name:SetTextColor(color.r, color.g, color.b)
             else row.fields.name:SetTextColor(Oak.Color("text")) end
             row.fields.detail:SetText(Detail(result))
+            row.known:SetShown(result.known ~= nil)
+            if result.known then
+                local mark = knownMarks[result.known].color
+                row.known:SetColorTexture(mark[1], mark[2], mark[3], 1)
+            end
             row.fields.level:SetText(result.level > 0 and result.level or "-")
             row.fields.activity:SetText(result.activity)
             row.fields.note:SetText(result.note ~= "" and result.note or result.style)

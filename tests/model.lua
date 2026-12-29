@@ -149,6 +149,18 @@ check(Oak.FullName("Mira Vale") == "Mira Vale" and Oak.FullName("Mira Vale-Realm
 Oak.db.hidden["Solo"] = 1
 check(not Oak.Matches(solo, { kind = "All", text = "" }), "hidden player excluded")
 Oak.db.hidden["Solo"] = nil
+check(group.known == nil, "strangers are not marked")
+info[2].numGuildMates = 1
+check(Oak.ReadResult(2).known == "guild", "guildmate anywhere in the group")
+info[2].numCharFriends = 1
+check(Oak.ReadResult(2).known == "both", "friend and guildmate")
+info[2].numGuildMates, info[2].numCharFriends, info[2].numBNetFriends = 0, 0, 1
+check(Oak.ReadResult(2).known == "friend", "Battle.net friend")
+info[2].numBNetFriends = 0
+C_FriendList = { GetFriendInfo = function(name) return name == "Solo" and {} or nil end }
+C_GuildInfo = { MemberExistsByName = function(name) return name == "Group" end }
+check(Oak.ReadResult(1).known == "friend" and Oak.ReadResult(2).known == "guild" and not Oak.ReadResult(3).known, "leader is looked up by name, never yourself")
+C_FriendList, C_GuildInfo = nil, nil
 local slots = Oak.GetRoleSlots(group)
 check(#slots == 5 and slots[1].role == "TANK" and slots[1].filled and slots[2].role == "HEALER" and not slots[2].filled
     and slots[4].filled and not slots[5].filled, "party spots list filled and open roles")

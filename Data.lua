@@ -31,6 +31,18 @@ function Oak.ListingsLocked()
     return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false
 end
 
+-- Whether a listing has someone you know in it. The game counts them for the whole
+-- listing. The leader is also looked up by name in case it leaves the counts empty.
+local function GetKnown(info)
+    if info.hasSelf then return end
+    local name = info.leaderName and Oak.FullName(info.leaderName)
+    local friend = (info.numBNetFriends or 0) + (info.numCharFriends or 0) > 0
+        or name and C_FriendList and C_FriendList.GetFriendInfo and C_FriendList.GetFriendInfo(name) ~= nil
+    local guild = (info.numGuildMates or 0) > 0
+        or name and C_GuildInfo and C_GuildInfo.MemberExistsByName and C_GuildInfo.MemberExistsByName(name)
+    return friend and guild and "both" or friend and "friend" or guild and "guild" or nil
+end
+
 function Oak.ReadResult(id)
     local info = C_LFGList.GetSearchResultInfo(id)
     if not info or info.isDelisted then return end
@@ -66,7 +78,7 @@ function Oak.ReadResult(id)
         activity = table.concat(activities, ", "), activityNames = activities, activityIDs = activityIDs,
         note = info.comment or "",
         style = style or "", styleID = info.generalPlaystyle, age = info.age or 0, roles = roles, memberCounts = counts,
-        hasSelf = info.hasSelf, friendly = info.newPlayerFriendly,
+        known = GetKnown(info), hasSelf = info.hasSelf, friendly = info.newPlayerFriendly,
     }
     result.searchText = string.lower(table.concat({ result.name, result.activity, result.note, result.style, result.zone }, " "))
     return result

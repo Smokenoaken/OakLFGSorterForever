@@ -14,6 +14,7 @@ leader or invite a solo player using Forever's native group finder flow.
 - Role, activity, level, zone, class, armor, playstyle, text, and new-player-friendly filtering.
 - A filter for groups with room for your whole group.
 - Hidden players, and listings in other languages.
+- A mark on listings that have a friend (blue) or guildmate (green) in them.
 - Class-colored member names, levels, classes, and roles in tooltips.
 - A short tutorial for finding groups and finding players. Turn it off or replay it in Options.
 - A pinned row for your own listing.

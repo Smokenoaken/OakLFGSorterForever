@@ -393,6 +393,25 @@ check(Oak.frame.status.text == "0 groups, 20 players" and Oak.frame.kindButtons.
 local row = Oak.frame.rows[1]
 check(row.invite:IsShown() and row.message:IsShown() and not row.whisper:IsShown() and not row.edit:IsShown(), "player row actions")
 check(row.slots[1]:IsShown() and row.slots[2]:IsShown() and not row.slots[3]:IsShown(), "offered roles drawn")
+-- Friends and guildmates
+Oak.results[1].known, Oak.results[2].known = "friend", "both"
+Oak.Refilter()
+check(row.known:IsShown() and row.fields.detail.text == "|cff82c5ffFriend|r, DRUID" and not Oak.frame.rows[3].known:IsShown(), "friend is marked")
+check(Oak.frame.rows[2].fields.detail.text:find("Friend+Guild", 1, true), "friend and guildmate are both named")
+local lines = {}
+GameTooltip.SetOwner, GameTooltip.SetText, GameTooltip.Show = noop, noop, noop
+GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+GameTooltip.AddDoubleLine = noop
+C_LFGList.GetSearchResultPlayerInfo = noop
+Oak.results[1].size = 1
+C_LFGList.GetSearchResultFriends = function() return {}, { "Mira Vale" }, {} end
+row.scripts.OnEnter(row)
+check(table.concat(lines, "\n"):find("Friends: Mira Vale", 1, true), "tooltip names friends")
+C_LFGList.GetSearchResultFriends, lines = nil, {}
+row.scripts.OnEnter(row)
+check(table.concat(lines, "\n"):find("On your friends list", 1, true), "tooltip works without names")
+Oak.results[1].known, Oak.results[2].known, Oak.results[1].size = nil, nil, nil
+Oak.Refilter()
 -- Hiding players from the row menu
 local searches, realSearch = 0, Oak.Search
 Oak.Search = function() searches = searches + 1 end

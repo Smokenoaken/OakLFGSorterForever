@@ -5,6 +5,7 @@
 - When you're in a group, show only groups with room for all of you, including your group's picked roles.
 - Hide a player or a group leader by right-clicking a row. Bring them back from Filters.
 - Also search for listings in other languages.
+- Listings with a friend or guildmate in them have a colored bar and say Friend or Guild under the name. Point at the row for details.
 - Right-click a row to whisper, invite, or hide.
 
 ## 1.0.0
