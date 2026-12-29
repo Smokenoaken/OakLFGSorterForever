@@ -104,9 +104,8 @@ function Oak.GetRoleSlots(result)
     return slots
 end
 
--- Forever's two-part names are unique across a region and have no realm, but the game
--- sometimes adds a realm suffix. Dropping it gives one key for a person everywhere.
-function Oak.FullName(name) return name:match("^[^-]+") or name end
+-- One key for a person, whichever form the game gives the name in.
+function Oak.FullName(name) return Oak.PlayerName(name) or name end
 
 function Oak.IsHidden(result)
     return not result.hasSelf and Oak.db.hidden[Oak.FullName(result.name)] ~= nil

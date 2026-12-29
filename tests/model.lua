@@ -148,6 +148,9 @@ open.maxPlayers, open.memberCounts = 40, {}
 check(Oak.Matches(open, fitting), "raids count spots only")
 grouped, members = false, 0
 check(Oak.FullName("Mira Vale") == "Mira Vale" and Oak.FullName("Mira Vale-Realm") == "Mira Vale", "realm suffix does not change who is hidden")
+Oak.db.hidden = { [Oak.FullName("Ann-Oak")] = 1 }
+check(Oak.IsHidden({ name = "Ann Oak" }) and not Oak.IsHidden({ name = "Ann-Elm" }), "hiding keeps the surname in every name form")
+Oak.db.hidden = {}
 Oak.db.hidden["Solo"] = 1
 check(not Oak.Matches(solo, { kind = "All", text = "" }), "hidden player excluded")
 Oak.db.hidden["Solo"] = nil
