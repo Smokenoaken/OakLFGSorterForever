@@ -4,6 +4,7 @@
 - Open Help any time from the title bar or with /sorter help. Finished topics get a check, and topics about new features are marked after this update.
 - Filter by level range. Groups go by their leader's level, which the Level column now shows.
 - Filter by playstyle.
+- The Filters button lights up and counts everything narrowing the list, including roles and search text. Click its x to reset. If filters hide every listing, the list says so and offers a reset.
 - When you're in a group, show only groups with room for all of you, including your group's picked roles.
 - Hide a player or a group leader by right-clicking a row. Bring them back from Filters.
 - Also search for listings in other languages.

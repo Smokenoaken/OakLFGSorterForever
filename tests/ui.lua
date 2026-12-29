@@ -384,7 +384,7 @@ check(Oak.frame.roleLabel.text == "I can play", "group role question")
 roleButtons.TANK.scripts.OnClick()
 check(Oak.filters.openRoles.TANK and roleButtons.TANK.active and Oak.frame.clearFilters:IsShown(), "open role toggles on")
 hasButtons.HEALER.scripts.OnClick()
-check(Oak.filters.roles.HEALER and hasButtons.HEALER.active and Oak.frame.filterButton.label.text == "Filters (1)", "existing role counted as filter")
+check(Oak.filters.roles.HEALER and hasButtons.HEALER.active and Oak.frame.filterButton.label.text == "Filters (2)", "existing role counted as filter")
 check(Oak.frame.chips[1].tag.label == "Has Healer" and not Oak.frame.chips[2]:IsShown(), "filter shown as tag")
 Oak.frame.kindButtons.Player.scripts.OnClick()
 check(Oak.frame.roleLabel.text == "I need a" and not roleButtons.TANK.active, "players have independent roles")
@@ -399,7 +399,7 @@ check(not Oak.filters.roles.HEALER and not Oak.frame.chips[1]:IsShown(), "clicki
 local checks_ = drawers.filters.checks
 for _, key in ipairs({ "DRUID", "Leather", "friendly" }) do checks_[key].scripts.OnClick(checks_[key]) end
 check(Oak.filters.classes.DRUID and Oak.filters.armor.Leather and Oak.filters.friendly, "panel checkboxes update filters")
-check(checks_.DRUID.checked and Oak.frame.filterButton.label.text == "Filters (3)", "panel state shown")
+check(checks_.DRUID.checked and Oak.frame.filterButton.label.text == "Filters (4)", "panel state shown")
 for _, class in ipairs({ "MAGE", "PRIEST", "ROGUE" }) do checks_[class].scripts.OnClick(checks_[class]) end
 check(#Oak.GetFilterTags() == 6, "six tags so far")
 local levelBoxes = drawers.filters.levels
@@ -432,6 +432,7 @@ check(Oak.filters.kind == "All" and not next(Oak.filters.openRoles) and not next
     and not next(Oak.filters.classes) and not next(Oak.filters.armor) and not next(Oak.filters.styles) and not Oak.filters.minLevel
     and levelBoxes.minLevel.text == "" and not Oak.filters.fits and not Oak.filters.friendly, "clear all resets every filter")
 check(not checks_.DRUID.checked and not Oak.frame.clearFilters:IsShown(), "cleared filters reset visible controls")
+check(not Oak.frame.filterButton.active and not Oak.frame.resetFilters:IsShown(), "Filters button is plain with nothing set")
 Oak.ToggleDrawer("filters")
 Oak.results={}
 for index=1,20 do
@@ -445,6 +446,23 @@ check(Oak.frame.status.text == "0 groups, 20 players" and Oak.frame.kindButtons.
 local row = Oak.frame.rows[1]
 check(row.invite:IsShown() and row.message:IsShown() and not row.whisper:IsShown() and not row.edit:IsShown(), "player row actions")
 check(row.slots[1]:IsShown() and row.slots[2]:IsShown() and not row.slots[3]:IsShown(), "offered roles drawn")
+-- Filters left on from last time
+Oak.category = 2
+Oak.frame.kindButtons.Player.scripts.OnClick()
+check(not Oak.frame.resetFilters:IsShown(), "a tab alone is not a filter")
+Oak.frame.search:SetText("nobody")
+check(Oak.frame.filterButton.active and Oak.frame.filterButton.label.text == "Filters (1)" and Oak.frame.resetFilters:IsShown(), "search text lights the Filters button")
+check(Oak.frame.empty.text == "Your filters are hiding 20 players." and Oak.frame.emptyReset:IsShown(), "empty list blames the filters")
+Oak.filters.playerRoles.TANK, Oak.filters.classes.MAGE = true, true
+Oak.Refilter()
+check(Oak.frame.filterButton.label.text == "Filters (3)", "roles, search, and panel filters all count")
+Oak.frame.resetFilters.scripts.OnClick(Oak.frame.resetFilters)
+check(Oak.filters.kind == "Player" and Oak.frame.search.text == "" and Oak.playerCount == 20 and not Oak.frame.filterButton.active
+    and not Oak.frame.emptyReset:IsShown() and not Oak.frame.resetFilters:IsShown(), "x resets everything but the tab")
+Oak.frame.kindButtons.Group.scripts.OnClick()
+check(Oak.frame.empty.text == "No groups listed right now." and not Oak.frame.emptyReset:IsShown(), "an empty tab does not blame filters")
+Oak.frame.kindButtons.All.scripts.OnClick()
+Oak.category = nil
 -- Friends and guildmates
 Oak.results[1].known, Oak.results[2].known = "friend", "both"
 Oak.Refilter()

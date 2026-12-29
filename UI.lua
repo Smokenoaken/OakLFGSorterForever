@@ -52,6 +52,21 @@ function Oak.ClearFilters()
     Oak.Refilter()
 end
 
+-- Clears everything that narrows the list, but stays on the tab you're looking at.
+function Oak.ResetFilters()
+    local kind = Oak.filters.kind
+    Oak.ClearFilters()
+    Oak.filters.kind = kind
+    Oak.Refilter()
+end
+
+-- Everything narrowing the list now, including picked roles and search text.
+local function CountFilters(tags)
+    local count = #tags + (Oak.filters.text ~= "" and 1 or 0)
+    for _ in pairs(RoleFilter()) do count = count + 1 end
+    return count
+end
+
 -- The boxes are the source of the level filter, so clearing them clears it.
 function Oak.ClearLevels()
     for _, box in pairs(Oak.frame.drawers.filters.levels) do box:SetText("") end
@@ -864,8 +879,16 @@ local function BuildToolbar(frame)
         button:SetPoint("TOPLEFT", 350 + (index - 1) * 88, -84)
         frame.roleButtons[role] = button
     end
-    frame.filterButton = Button(frame, "Filters", 100, function() Oak.ToggleDrawer("filters") end, { icon = "Filter", iconSize = 14 })
+    frame.filterButton = Button(frame, "Filters", 100, function() Oak.ToggleDrawer("filters") end, { style = "filter", icon = "Filter", iconSize = 14 })
     frame.filterButton:SetPoint("TOPRIGHT", -MARGIN, -84)
+    frame.resetFilters = Button(frame.filterButton, nil, 26, Oak.ResetFilters, { style = "plain", icon = "Close", iconSize = 11 })
+    frame.resetFilters:SetPoint("RIGHT", -1, 0)
+    frame.resetFilters:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Reset filters")
+        GameTooltip:Show()
+    end)
+    frame.resetFilters:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     frame.status = Text(frame, 12, "dim")
     frame.status:SetPoint("TOPLEFT", MARGIN + 2, -123)
@@ -938,6 +961,8 @@ local function BuildList(frame)
     frame.empty:SetPoint("TOP", 0, -130)
     frame.empty:SetWidth(600)
     frame.empty:SetWordWrap(true)
+    frame.emptyReset = Button(list, "Reset filters", 124, Oak.ResetFilters, { style = "primary" })
+    frame.emptyReset:SetPoint("TOP", 0, -160)
 
     local scroll = CreateFrame("Slider", nil, list)
     frame.scroll = scroll
@@ -1144,6 +1169,20 @@ local function RenderTags(frame, tags)
     frame.clearFilters:SetPoint("TOPLEFT", x, -118)
 end
 
+-- Filters stay on between sessions, so the button fills in and offers a reset while any are.
+local function RenderFilterButton(frame, count)
+    local button, on = frame.filterButton, count > 0
+    Oak.SetActive(button, on)
+    button:SetWidth(on and 126 or 100)
+    button.label:SetText(on and "Filters (" .. count .. ")" or "Filters")
+    button.label:SetPoint("RIGHT", on and -26 or -6, 0)
+    local color = on and "primaryText" or "text"
+    button.label:SetTextColor(Oak.Color(color))
+    button.icon:SetVertexColor(Oak.Color(color))
+    frame.resetFilters.icon:SetVertexColor(Oak.Color(color))
+    frame.resetFilters:SetShown(on)
+end
+
 local function Plural(count, word) return string.format("%d %s%s", count, word, count == 1 and "" or "s") end
 
 local LOCKED = "WoW hides listings from addons during this fight."
@@ -1185,8 +1224,7 @@ function Oak.Render()
     elseif searchFailed then status = "Search failed. Click Refresh to retry." end
     frame.status:SetText(status)
     local tags = Oak.GetFilterTags()
-    frame.filterButton.label:SetText(#tags > 0 and "Filters (" .. #tags .. ")" or "Filters")
-    Oak.SetActive(frame.filterButton, #tags > 0)
+    RenderFilterButton(frame, CountFilters(tags))
     frame.clearFilters:SetShown(#tags > 0 or filters.kind ~= "All" or filters.text ~= "" or next(roles) ~= nil)
     RenderTags(frame, tags)
 
@@ -1228,10 +1266,16 @@ function Oak.Render()
     frame.scroll:SetMinMaxValues(0, math.max(0, #Oak.visible - ROWS))
     frame.scroll:SetValue(offset)
     frame.scroll:SetShown(#Oak.visible > ROWS)
+    local kind, loaded = "listing", Oak.loadedGroups + Oak.loadedPlayers
+    if filters.kind == "Group" then kind, loaded = "group", Oak.loadedGroups
+    elseif filters.kind == "Player" then kind, loaded = "player", Oak.loadedPlayers end
+    local filteredOut = listed == 0 and loaded > 0 and not searching and not searchFailed and category > 0
+    frame.emptyReset:SetShown(filteredOut)
     frame.empty:SetShown(listed == 0)
     frame.empty:SetText(locked and #Oak.results == 0 and LOCKED or searching and "Searching..." or searchFailed and "Search failed. Click Refresh to try again."
         or category == 0 and "Choose a category to find players and groups."
-        or #Oak.results > #Oak.visible and "No listings match your filters." or "No listings found. Click Refresh to search again.")
+        or filteredOut and "Your filters are hiding " .. Plural(loaded, kind) .. "."
+        or Oak.loadedGroups + Oak.loadedPlayers > 0 and "No " .. kind .. "s listed right now." or "No listings found. Click Refresh to search again.")
     frame.list.label:SetText(C_LFGList.HasActiveEntryInfo() and "Edit my listing" or "List yourself")
     frame.native:SetEnabled(not combat)
     frame.notice:SetText(locked and LOCKED or Oak.notice or combat and "Inviting and posting are off in combat." or "")
