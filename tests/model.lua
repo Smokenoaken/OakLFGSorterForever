@@ -340,7 +340,7 @@ local function Due() local due = timers; timers = {}; for _, callback in ipairs(
 local watcher
 CreateFrame = (function(create) return function() watcher = create(); return watcher end end)(CreateFrame)
 Oak.StartRatings()
-Oak.OpenRate = function(people, place) opened = { people = people, place = place } end
+Oak.OpenRate = function(people, place) if place then Oak.MarkAsked(people) end; opened = { people = people, place = place } end
 check(Oak.db.askAfterDungeon, "asking after a dungeon is on by default")
 check(Oak.PlayerName("Ann Oak") == "Ann Oak" and Oak.PlayerName("Ann-Oak") == "Ann Oak" and Oak.PlayerName("Ann Oak-Realm") == "Ann Oak"
     and Oak.PlayerName("Ann") == "Ann" and Oak.PlayerName("Retrieving") == nil and Oak.PlayerName(nil) == nil, "every name form gives one name")
@@ -395,7 +395,7 @@ Event("PLAYER_ENTERING_WORLD"); Due()
 check(not opened and watcher.events.PLAYER_REGEN_ENABLED, "nothing opens in combat")
 combat = false
 Event("PLAYER_REGEN_ENABLED")
-check(opened.place == "Stockade" and #opened.people == 3 and opened.people[2].name == "Cy Ash" and opened.people[3].name == "Eve Yew", "the group is asked about after combat")
+check(opened.place == "Stockade" and #opened.people == 3 and opened.people[1].name == "Cy Ash" and opened.people[2].name == "Eve Yew" and opened.people[3].name == "Ann Oak", "the group is asked about after combat")
 opened, inside = nil, true
 Event("PLAYER_ENTERING_WORLD"); Event("ENCOUNTER_END", 1, "Boss", 1, 5, 1)
 grouped = false
@@ -406,6 +406,12 @@ Event("PLAYER_ENTERING_WORLD"); Event("ENCOUNTER_END", 1, "Boss", 1, 5, 1)
 Oak.db.askAfterDungeon, grouped = false, false
 Event("GROUP_ROSTER_UPDATE")
 check(not opened, "asking can be turned off")
+Oak.db.askAfterDungeon, grouped, opened = true, true, nil
+now = now + 8000
+Event("PLAYER_ENTERING_WORLD"); now = now + 240; Event("PLAYER_REGEN_DISABLED"); now, inside = now + 130, false
+Event("PLAYER_ENTERING_WORLD"); Due()
+check(opened, "a run without a boss is timed to when you leave")
+opened, grouped = nil, false
 Oak.char.run = { place = "Stockade", started = 0, seen = 100, bosses = 3, members = {} }
 Oak.db.askAfterDungeon = true
 Event("PLAYER_ENTERING_WORLD")

@@ -738,6 +738,12 @@ window.rows[1].note:SetText("Left early")
 check(Oak.GetRating("Player 2").note == "Left early", "notes are saved")
 Oak.OpenRate({ { name = "Player 1" }, { name = "Player 2" } }, "Stockade")
 check(window.rows[1].note.text == "" and window.rows[2].note.text == "Left early" and not Oak.GetRating("Player 1") and window.title.text == "How was your group?", "opening a group saves nothing")
+local many = {}
+for index = 1, 6 do many[index] = { name = "Guest " .. index } end
+Oak.OpenRate(many, "Stockade")
+check(window.rows[4].name.text == "Guest 4" and window.done.label.text == "Next", "a larger group starts with four people")
+window.done.scripts.OnClick()
+check(window:IsShown() and window.rows[2].name.text == "Guest 6" and not window.rows[3]:IsShown() and window.done.label.text == "Done", "the rest are on the next page")
 window.done.scripts.OnClick()
 check(not window:IsShown() and ratings.rows[1].detail.text == "Left early", "closing shows the note in the panel")
 Oak.ToggleDrawer("ratings", false)

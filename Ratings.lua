@@ -4,6 +4,7 @@ local _, Oak = ...
 local UP, DOWN = 1, -1
 local ROWS, ROW_HEIGHT, MARGIN, WIDTH = 7, 46, 14, 304
 local PARTY = 4
+local asked = {} -- when each person was last shown in the rating window
 local MIN_RUN, STALE_RUN, LEAVE_DELAY, ASK_AGAIN, MET_LIMIT = 300, 1800, 20, 7200, 60
 local MEDIA = "Interface\\AddOns\\OakLFGSorterForever\\Media\\"
 local colors = { [UP] = { 0.38, 0.83, 0.50 }, [DOWN] = { 1, 0.45, 0.40 } }
@@ -367,7 +368,9 @@ local function BuildRate()
         Oak.RenderRatings()
     end)
     window.ask:SetPoint("BOTTOMLEFT", MARGIN, 16)
-    window.done = Oak.Button(window, "Done", 90, function() window:Hide() end, { style = "primary" })
+    window.done = Oak.Button(window, "Done", 90, function()
+        if window.rest then Oak.OpenRate(window.rest, window.place) else window:Hide() end
+    end, { style = "primary" })
     window.done:SetPoint("BOTTOMRIGHT", -MARGIN, 14)
     window:SetScript("OnHide", function()
         for _, row in ipairs(window.rows) do row.note:ClearFocus() end
@@ -383,11 +386,19 @@ function Oak.RenderRate()
     window.ask:Refresh()
 end
 
+function Oak.MarkAsked(people)
+    for index = 1, math.min(PARTY, #people) do asked[Key(people[index].name)] = time() end
+end
+
+-- More people than fit, such as after someone was replaced, follow on a second page.
 function Oak.OpenRate(people, place)
     if not people[1] then return end
     if not Oak.rateWindow then BuildRate() end
     local window, count = Oak.rateWindow, math.min(PARTY, #people)
-    window.people = people
+    window.people, window.place, window.rest = people, place, nil
+    if #people > PARTY then window.rest = { unpack(people, PARTY + 1) } end
+    window.done.label:SetText(window.rest and "Next" or "Done")
+    if place then Oak.MarkAsked(people) end
     window.title:SetText(place and "How was your group?" or "Rate this player")
     window.detail:SetText((place and place .. ". " or "") .. "Only you can see your ratings.")
     window:SetSize(380, 56 + count * 74 + 50)
@@ -405,7 +416,7 @@ end
 -- Dungeon groups. A run counts after a boss kill or five minutes, and a groupmate counts once
 -- they have been near you inside.
 local watcher
-local asked, waiting = {}, nil
+local waiting
 
 local function InDungeon()
     local inside, kind = IsInInstance()
@@ -446,19 +457,19 @@ local function FinishRun()
     local run = Oak.char.run
     Oak.char.run = nil
     watcher:UnregisterEvent("PLAYER_REGEN_DISABLED")
-    if time() - run.seen > STALE_RUN or run.bosses == 0 and run.seen - run.started < MIN_RUN then return end
-    local people, unrated = {}, false
+    if time() - run.seen > STALE_RUN or run.bosses == 0 and (run.left or run.seen) - run.started < MIN_RUN then return end
+    local people, rated = {}, {}
     for _, person in ipairs(RunPeople(run)) do
         local key = Key(person.name)
         Remember(person, run.seen)
         if not asked[key] or time() - asked[key] > ASK_AGAIN then
-            people[#people + 1] = person
-            unrated = unrated or not Oak.GetScore(person.name)
+            local list = Oak.GetScore(person.name) and rated or people
+            list[#list + 1] = person
         end
     end
     PruneMet()
-    if not Oak.db.askAfterDungeon or not unrated then return end
-    for _, person in ipairs(people) do asked[Key(person.name)] = time() end
+    if not Oak.db.askAfterDungeon or #people == 0 then return end
+    for _, person in ipairs(rated) do people[#people + 1] = person end
     Prompt(people, run.place)
 end
 
@@ -471,10 +482,11 @@ local function CheckRun(settled)
             run = { place = place, started = time(), bosses = 0, members = {} }
             Oak.char.run = run
         end
-        run.seen = time()
+        run.seen, run.left = time(), nil
         for _, person in ipairs(Roster(true)) do run.members[Key(person.name)] = person end
         watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
     elseif run then
+        run.left = run.left or time()
         if not IsInGroup() then FinishRun()
         elseif not settled then C_Timer.After(LEAVE_DELAY, function() CheckRun(true) end)
         -- Someone running back from the graveyard is still doing the dungeon.
