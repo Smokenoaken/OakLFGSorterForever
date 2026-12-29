@@ -15,8 +15,10 @@ function Oak.HasGearScore()
     return C_AddOns ~= nil and C_AddOns.IsAddOnLoaded(ADDON) and type(GearscoreForeverDB) == "table"
 end
 
+-- The column is off until someone asks for it, because most listings have no saved score.
+-- Tooltips show the scores there are either way.
 function Oak.GearScoreShown()
-    return Oak.db.gearScore ~= false and Oak.HasGearScore()
+    return Oak.db.gearScore == true and Oak.HasGearScore()
 end
 
 -- Forever names arrive as "First Last" or "First-Last". GearScore saves the first form.
@@ -28,7 +30,6 @@ end
 -- Saved scores by player name. The newest wins if a name appears twice.
 function Oak.IndexGearScores()
     wipe(byName)
-    if not Oak.GearScoreShown() then return end
     for _, saved in pairs(Book() or {}) do
         if type(saved) == "table" and type(saved.n) == "string" and type(saved.s) == "number" and saved.s > 0 then
             local other = byName[saved.n]

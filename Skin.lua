@@ -21,7 +21,7 @@ Oak.accents = {
 -- Box styles are { fill top, border, fill bottom }. A missing bottom means a flat fill.
 Oak.looks = {
     modern = {
-        text = Hex("f1f4f6"), body = Hex("cfd6dc"), dim = Hex("a3aeb8"), heading = Hex("a3aeb8"), line = Hex("262e36"),
+        text = Hex("f1f4f6"), body = Hex("cfd6dc"), dim = Hex("a3aeb8"), heading = Hex("a3aeb8"), line = Hex("262e36"), note = Hex("ffe9bd"),
         odd = Hex("12161a"), even = Hex("161b20"), mine = Hex("1f262d"), hollow = Hex("8d99a4"),
         window = { Hex("12161a", 0.98), Hex("36404b") }, bar = { Hex("171c21"), Hex("262e36") },
         panel = { Hex("191f25"), Hex("36404b") }, list = { Hex("12161a"), Hex("262e36") },
@@ -32,7 +32,7 @@ Oak.looks = {
         input = { Hex("0c0f12"), Hex("36404b") }, actionText = "accent", primaryText = Hex("14100a"), check = Hex("14100a"),
     },
     classic = {
-        text = Hex("ffd133"), body = Hex("e0c487"), dim = Hex("cdb88c"), heading = Hex("ffd133"), line = Hex("4a3518"),
+        text = Hex("ffd133"), body = Hex("e0c487"), dim = Hex("cdb88c"), heading = Hex("ffd133"), line = Hex("4a3518"), note = Hex("fff8e6"),
         odd = Hex("170f06"), even = Hex("211609"), mine = Hex("33230c"), hollow = Hex("b0925c"), accent = Hex("ffd133"),
         window = { Hex("130b05", 0.98), Hex("a67a38") }, bar = { Hex("3a2712"), Hex("4a3518"), Hex("1d1208") },
         panel = { Hex("1c1208"), Hex("a67a38") }, list = { Hex("130b05"), Hex("99733a") },

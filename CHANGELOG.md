@@ -9,7 +9,8 @@
 - Also search for listings in other languages.
 - Listings with a friend or guildmate in them have a colored bar and say Friend or Guild under the name. Point at the row for details.
 - Right-click a row to whisper, invite, or hide.
-- New GS column when you have the GearScore (Forever) addon. Click it to sort by GearScore. Groups show their leader's score, and tooltips show every member GearScore knows. Turn it off in Options.
+- Notes on listings are easier to read: larger, brighter, and on their own line across the row.
+- With the GearScore (Forever) addon, point at a row to see the scores it knows. Turn on the GS column in Options to sort by GearScore. Groups go by their leader's score.
 - Rate players with a thumbs up or down, and add a note. Only you can see your ratings, and they work on all your characters.
 - After a dungeon, Oak asks how your group was. Turn it off in that window or under Ratings.
 - New Ratings panel with people you grouped with recently and everyone you've rated.

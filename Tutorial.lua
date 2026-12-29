@@ -97,7 +97,10 @@ Oak.tutorialTopics = {
             text = "A name's color is the player's class. A blue bar marks a friend and a green bar a guildmate. A thumb is a rating you gave.",
             outline = Column("name") },
         { title = "See more about a row", x = 235, y = -226,
-            text = "Point at a row to see who is in it and the full note. Right-click it to whisper, rate, or hide someone.",
+            text = "Notes run along the bottom of a row. Point at it for the full note and who is in it. Right-click to whisper, rate, or hide someone.",
+            outline = Around(function(frame) return frame.rows[1] end) },
+        { when = function() return Oak.HasGearScore() and not Oak.GearScoreShown() end, title = "Check GearScore", x = 235, y = -226,
+            text = "Point at a row to see any score your GearScore addon has saved. To sort by score, turn on the GearScore column in Options.",
             outline = Around(function(frame) return frame.rows[1] end) },
     } },
     { key = "filters", label = "Narrow the list down", new = true, steps = {
