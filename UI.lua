@@ -43,7 +43,7 @@ end
 function Oak.ClearFilters()
     local filters = Oak.filters
     filters.kind, filters.friendly, filters.zone, filters.myZone = "All", false, nil, nil
-    filters.fits = nil
+    filters.hideDown, filters.fits = nil, nil
     for _, set in ipairs({ filters.roles, filters.openRoles, filters.playerRoles, filters.classes, filters.armor, filters.styles }) do wipe(set) end
     Oak.ClearLevels()
     Oak.frame.search:SetText("")
@@ -86,6 +86,7 @@ function Oak.GetFilterTags()
         Add("Fits my group", function() filters.fits = nil end)
     end
     if filters.friendly then Add("New players welcome", function() filters.friendly = false end) end
+    if filters.hideDown then Add("No thumbs down", function() filters.hideDown = nil end) end
     return tags
 end
 
@@ -265,6 +266,7 @@ local function Tooltip(row)
     if result.style ~= "" then GameTooltip:AddLine(result.style, 0.4, 1, 0.4) end
     if result.friendly then GameTooltip:AddLine("New-player friendly", 0.4, 1, 0.4) end
     if result.note ~= "" then GameTooltip:AddLine(result.note, 1, 1, 1, true) end
+    if not result.hasSelf then Oak.AddRatingTooltip(result.name, result.kind == "Group" and "Leader: " or "") end
     local saved = not result.hasSelf and Oak.GetGearScore(result.name)
     if saved then GameTooltip:AddLine((result.kind == "Group" and "Leader: " or "") .. Oak.GearScoreText(saved), 0.88, 0.77, 0.53) end
     local needed = {}
@@ -287,7 +289,8 @@ local function Tooltip(row)
             end
             local className = member.className or member.classFilename or "Unknown class"
             local color = member.classFilename and RAID_CLASS_COLORS[member.classFilename]
-            GameTooltip:AddDoubleLine(member.name or className,
+            local score = result.kind == "Group" and Oak.GetScore(member.name)
+            GameTooltip:AddDoubleLine((score and Oak.ThumbText(score, 12) .. " " or "") .. (member.name or className),
                 string.format("%s %s  %s", member.level or "?", className, table.concat(memberRoles, "/")),
                 color and color.r or 1, color and color.g or 1, color and color.b or 1, 0.7, 0.7, 0.7)
             if member.areaName and member.areaName ~= "" then GameTooltip:AddLine("  " .. member.areaName, 0.7, 0.7, 0.7) end
@@ -323,6 +326,7 @@ function Oak.ShowRowMenu(row)
                 menu:CreateButton("Invite", function() Invite(result) end)
             end
         end
+        Oak.AddRatingMenu(menu, result)
         menu:CreateButton(result.kind == "Group" and "Hide this leader's groups" or "Hide this player", function() Oak.HidePlayer(result.name) end)
     end)
 end
@@ -373,6 +377,8 @@ local function MakeRow(parent, index)
     row.known:SetWidth(3)
     row.contacted = Icon(row, "Check", 12, "accent")
     row.contacted:SetPoint("LEFT", columns[1].width - 14, -9)
+    row.thumb = Icon(row, "ThumbUp", 14)
+    row.thumb:SetPoint("LEFT", columns[1].width - 15, 7)
     local compact = { style = "action", height = 26 }
     row.edit = RowAction(row, "Edit", ACTION_WIDTH, function() Oak.ToggleDrawer("listing", true) end, { height = 26 })
     row.whisper = RowAction(row, "Whisper", ACTION_WIDTH, Whisper, { style = "action", height = 26, icon = "Whisper", iconSize = 14 })
@@ -789,6 +795,8 @@ local function BuildTitleBar(frame)
     frame.close:SetPoint("RIGHT", -6, 0)
     frame.options = Button(bar, "Options", 82, function() Oak.ToggleDrawer("options") end, { style = "plain", icon = "Options" })
     frame.options:SetPoint("RIGHT", frame.close, "LEFT", -4, 0)
+    frame.ratings = Button(bar, "Ratings", 82, Oak.ToggleRatings, { style = "plain", icon = "ThumbUp" })
+    frame.ratings:SetPoint("RIGHT", frame.options, "LEFT", -4, 0)
 end
 
 local function BuildToolbar(frame)
@@ -967,7 +975,7 @@ function Oak.BuildUI()
     frame.notice = Text(frame, 13, "body", "RIGHT")
     frame.notice:SetPoint("LEFT", frame.native, "RIGHT", 12, 0)
     frame.notice:SetPoint("BOTTOMRIGHT", -MARGIN, 23)
-    frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame), listing = Oak.BuildListing(frame) }
+    frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame), listing = Oak.BuildListing(frame), ratings = Oak.BuildRatings(frame) }
 end
 
 local function RenderRoles(row, result)
@@ -1010,12 +1018,12 @@ local knownMarks = {
 
 local function Detail(result)
     if result.known then
-        local text = result.kind == "Player" and ClassName(result.class)
-            or result.maxPlayers and string.format("%d of %d", result.size, result.maxPlayers) or "Group of " .. result.size
         local mark = knownMarks[result.known]
-        return string.format("|cff%s%s|r, %s", mark.hex, mark.label, text)
+        local label = string.format("|cff%s%s|r", mark.hex, mark.label)
+        if result.kind == "Player" then return label end
+        return label .. ", " .. (result.maxPlayers and string.format("%d of %d", result.size, result.maxPlayers) or "Group of " .. result.size)
     end
-    if result.kind == "Player" then return ClassName(result.class) end
+    if result.kind == "Player" then return "" end -- the name's color shows the class
     if result.maxPlayers and result.maxPlayers >= result.size then
         return string.format("Group, %d of %d", result.size, result.maxPlayers)
     end
@@ -1035,7 +1043,20 @@ function Oak.RenderRows()
             local color = result.class and RAID_CLASS_COLORS[result.class]
             if color then row.fields.name:SetTextColor(color.r, color.g, color.b)
             else row.fields.name:SetTextColor(Oak.Color("text")) end
-            row.fields.detail:SetText(Detail(result))
+            local detail = Detail(result)
+            row.fields.detail:SetText(detail)
+            -- A name on its own sits in the middle of the row.
+            local nameY = detail == "" and 0 or 7
+            row.fields.name:ClearAllPoints()
+            row.fields.name:SetPoint("LEFT", columns[1].x + 8, nameY)
+            row.thumb:ClearAllPoints()
+            row.thumb:SetPoint("LEFT", columns[1].width - 15, nameY)
+            row.thumb:SetShown(result.score ~= nil)
+            row.fields.name:SetWidth(columns[1].width - (result.score and 26 or 12))
+            if result.score then
+                row.thumb:SetTexture("Interface\\AddOns\\OakLFGSorterForever\\Media\\Icon-" .. Oak.ratingIcons[result.score] .. ".tga")
+                row.thumb:SetVertexColor(unpack(Oak.ratingColors[result.score]))
+            end
             row.known:SetShown(result.known ~= nil)
             if result.known then
                 local mark = knownMarks[result.known].color
@@ -1168,6 +1189,7 @@ function Oak.Render()
     end
 
     Oak.RenderListing()
+    Oak.RenderRatings()
 
     local listed = Oak.groupCount + Oak.playerCount
     Oak.offset = math.min(Oak.offset, math.max(0, #Oak.visible - ROWS))

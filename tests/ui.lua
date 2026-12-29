@@ -146,7 +146,7 @@ function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; re
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
 CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","GearScore","Skin","UI","Listing","Tutorial","Core","MinimapButton"}) do
+for _,name in ipairs({"Data","GearScore","Skin","UI","Listing","Ratings","Tutorial","Core","MinimapButton"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -399,7 +399,7 @@ check(row.slots[1]:IsShown() and row.slots[2]:IsShown() and not row.slots[3]:IsS
 -- Friends and guildmates
 Oak.results[1].known, Oak.results[2].known = "friend", "both"
 Oak.Refilter()
-check(row.known:IsShown() and row.fields.detail.text == "|cff82c5ffFriend|r, DRUID" and not Oak.frame.rows[3].known:IsShown(), "friend is marked")
+check(row.known:IsShown() and row.fields.detail.text == "|cff82c5ffFriend|r" and not Oak.frame.rows[3].known:IsShown(), "friend is marked")
 check(Oak.frame.rows[2].fields.detail.text:find("Friend+Guild", 1, true), "friend and guildmate are both named")
 local lines = {}
 GameTooltip.SetOwner, GameTooltip.SetText, GameTooltip.Show = noop, noop, noop
@@ -805,5 +805,51 @@ check(headers.gearScore:IsShown() and shownRows[1].fields.gearScore:IsShown(), "
 Oak.char.sortKey, Oak.db.gearScore, Oak.frame = "gearScore", false, nil
 SlashCmdList.OAKLFGFOREVER("")
 check(Oak.sortKey == "age", "a saved GearScore sort falls back when the column is gone")
+-- Ratings
+RAID_CLASS_COLORS.DRUID = { r = 1, g = 0.5, b = 0 }
+Oak.results = {}
+for index = 1, 3 do
+    Oak.results[index] = { id = index, name = "Player " .. index, kind = "Player", class = "DRUID", level = 25, activity = "", zone = "",
+        note = "", style = "", age = 30 * index, roles = { TANK = 1, HEALER = 0, DAMAGER = 0 }, hasSelf = false, searchText = "" }
+end
+wipe(Oak.filters.openRoles); Oak.filters.kind, Oak.sortKey, Oak.descending = "All", "age", false
+Oak.Refilter()
+local rows, ratings = Oak.frame.rows, Oak.frame.drawers.ratings
+check(not rows[1].thumb:IsShown() and rows[1].fields.name.width == 134, "unrated players show no thumb")
+check(rows[1].fields.detail.text == "" and rows[1].fields.name.point[3] == 0, "a player's row shows the name alone, without the class")
+rows[2].scripts.OnMouseDown(rows[2])
+rows[2].scripts.OnClick(rows[2], "RightButton")
+menuItems["Thumbs up"]()
+check(rows[2].thumb:IsShown() and rows[2].fields.name.width == 120 and Oak.db.ratings["player 2"].class == "DRUID", "right-click rates a listing")
+Oak.frame.ratings.scripts.OnClick()
+check(ratings:IsShown() and ratings.empty:IsShown(), "ratings panel opens without recent players")
+ratings.tabs.rated.scripts.OnClick()
+check(ratings.rows[1].name.text == "Player 2" and ratings.rows[1].thumbs[1].active and not ratings.rows[2]:IsShown(), "rated players are listed")
+ratings.checks.best.scripts.OnClick(ratings.checks.best)
+check(rows[1].result.name == "Player 2" and Oak.sortKey == "rating" and ratings.checks.best.checked, "best rated first")
+ratings.rows[1].thumbs[-1].scripts.OnClick()
+check(rows[3].result.name == "Player 2" and ratings.rows[1].thumbs[-1].active, "changing a thumb re-sorts the list")
+ratings.checks.hide.scripts.OnClick(ratings.checks.hide)
+check(#Oak.visible == 2 and Oak.GetFilterTags()[1].label == "No thumbs down", "thumbs down are hidden and shown as a filter")
+Oak.ClearFilters()
+check(#Oak.visible == 3 and not ratings.checks.hide.checked, "clearing filters brings them back")
+ratings.checks.best.scripts.OnClick(ratings.checks.best)
+check(Oak.sortKey == "age", "best rated first turns off")
+ratings.rows[1].scripts.OnClick(ratings.rows[1])
+local window = Oak.rateWindow
+check(window:IsShown() and window.rows[1].name.text == "Player 2" and not window.rows[2]:IsShown() and window.height == 180, "one person opens with a note box")
+window.rows[1].note:SetText("Left early")
+check(Oak.GetRating("Player 2").note == "Left early", "notes are saved")
+Oak.OpenRate({ { name = "Player 1" }, { name = "Player 2" } }, "Stockade")
+check(window.rows[1].note.text == "" and window.rows[2].note.text == "Left early" and not Oak.GetRating("Player 1") and window.title.text == "How was your group?", "opening a group saves nothing")
+local many = {}
+for index = 1, 6 do many[index] = { name = "Guest " .. index } end
+Oak.OpenRate(many, "Stockade")
+check(window.rows[4].name.text == "Guest 4" and window.done.label.text == "Next", "a larger group starts with four people")
+window.done.scripts.OnClick()
+check(window:IsShown() and window.rows[2].name.text == "Guest 6" and not window.rows[3]:IsShown() and window.done.label.text == "Done", "the rest are on the next page")
+window.done.scripts.OnClick()
+check(not window:IsShown() and ratings.rows[1].detail.text == "Left early", "closing shows the note in the panel")
+Oak.ToggleDrawer("ratings", false)
 print(string.format("PASS: %d UI startup, menu, scrolling, and state checks (mock frames)",checks))
 
