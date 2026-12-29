@@ -840,7 +840,7 @@ local function RenderRoles(row, result)
 end
 
 local function Detail(result)
-    if result.kind == "Player" then return ClassName(result.class) end
+    if result.kind == "Player" then return "" end -- the name's color shows the class
     if result.maxPlayers and result.maxPlayers >= result.size then
         return string.format("Group, %d of %d", result.size, result.maxPlayers)
     end
@@ -860,7 +860,14 @@ function Oak.RenderRows()
             local color = result.class and RAID_CLASS_COLORS[result.class]
             if color then row.fields.name:SetTextColor(color.r, color.g, color.b)
             else row.fields.name:SetTextColor(Oak.Color("text")) end
-            row.fields.detail:SetText(Detail(result))
+            local detail = Detail(result)
+            row.fields.detail:SetText(detail)
+            -- A name on its own sits in the middle of the row.
+            local nameY = detail == "" and 0 or 7
+            row.fields.name:ClearAllPoints()
+            row.fields.name:SetPoint("LEFT", columns[1].x + 8, nameY)
+            row.thumb:ClearAllPoints()
+            row.thumb:SetPoint("LEFT", columns[1].width - 15, nameY)
             row.thumb:SetShown(result.score ~= nil)
             row.fields.name:SetWidth(columns[1].width - (result.score and 26 or 12))
             if result.score then

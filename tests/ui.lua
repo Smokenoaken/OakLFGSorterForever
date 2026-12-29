@@ -713,6 +713,7 @@ wipe(Oak.filters.openRoles); Oak.filters.kind, Oak.sortKey, Oak.descending = "Al
 Oak.Refilter()
 local rows, ratings = Oak.frame.rows, Oak.frame.drawers.ratings
 check(not rows[1].thumb:IsShown() and rows[1].fields.name.width == 134, "unrated players show no thumb")
+check(rows[1].fields.detail.text == "" and rows[1].fields.name.point[3] == 0, "a player's row shows the name alone, without the class")
 rows[2].scripts.OnMouseDown(rows[2])
 rows[2].scripts.OnClick(rows[2], "RightButton")
 menuItems["Thumbs up"]()

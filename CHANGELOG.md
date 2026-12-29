@@ -5,6 +5,7 @@
 - New Ratings panel with people you grouped with recently and everyone you've rated.
 - Rated players get a thumb beside their name in the list. Right-click a row to rate someone.
 - Put the best rated first, or hide people you gave a thumbs down.
+- Players' rows no longer spell out the class, since the name's color shows it. Point at a row to see the class.
 
 ## 1.0.0
 
