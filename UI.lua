@@ -488,23 +488,24 @@ local Drawer, Heading = Oak.Drawer, Oak.Heading
 local function BuildFilters(frame)
     local drawer = Drawer(frame, "Filters")
     drawer.name, drawer.checks = "filters", {}
-    Heading(drawer, "Group already has", -48)
+    -- Everything has to end above the footer in the shorter panel that covers the list.
+    Heading(drawer, "Group already has", -44)
     drawer.roles = {}
     for index, role in ipairs(Oak.roles) do
         local button = Button(drawer, roleNames[role], 88, function() Toggle(Oak.filters.roles, role) end, { role = role })
-        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 94, -66)
+        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 94, -61)
         drawer.roles[role] = button
     end
-    Heading(drawer, "Zone", -108)
+    Heading(drawer, "Zone", -98)
     frame.zone = Button(drawer, "All zones", 150, Oak.ShowZoneMenu, { arrow = true })
-    frame.zone:SetPoint("TOPLEFT", MARGIN, -126)
-    Heading(drawer, "Level", -108):SetPoint("TOPLEFT", MARGIN + 162, -108)
+    frame.zone:SetPoint("TOPLEFT", MARGIN, -115)
+    Heading(drawer, "Level", -98):SetPoint("TOPLEFT", MARGIN + 162, -98)
     drawer.levels = {}
     for index, key in ipairs({ "minLevel", "maxLevel" }) do
         local box = Oak.Input(drawer, index == 1 and "Min" or "Max", 2)
         box:SetNumeric(true)
         box:SetWidth(52)
-        box:SetPoint("TOPLEFT", MARGIN + 162 + (index - 1) * 62, -126)
+        box:SetPoint("TOPLEFT", MARGIN + 162 + (index - 1) * 62, -115)
         box:SetText(Oak.filters[key] or "")
         box.placeholder:SetShown(not Oak.filters[key])
         box:SetScript("OnTextChanged", function(self)
@@ -516,42 +517,42 @@ local function BuildFilters(frame)
         drawer.levels[key] = box
     end
     local dash = Text(drawer, 13, "dim", "CENTER")
-    dash:SetPoint("TOPLEFT", MARGIN + 215, -133)
+    dash:SetPoint("TOPLEFT", MARGIN + 215, -122)
     dash:SetText("-")
     local function Add(key, label, width, x, y, get, toggle, color)
         local check = Check(drawer, label, width, get, toggle, color)
         check:SetPoint("TOPLEFT", MARGIN + x, y)
         drawer.checks[key] = check
     end
-    Heading(drawer, "Class", -168)
+    Heading(drawer, "Class", -152)
     for index, class in ipairs(classes) do
-        Add(class, ClassName(class), 90, (index - 1) % 3 * 93, -186 - math.floor((index - 1) / 3) * 26,
+        Add(class, ClassName(class), 90, (index - 1) % 3 * 93, -168 - math.floor((index - 1) / 3) * 24,
             function() return Oak.filters.classes[class] end, function() Toggle(Oak.filters.classes, class) end, RAID_CLASS_COLORS[class])
     end
-    Heading(drawer, "Armor", -272)
+    Heading(drawer, "Armor", -246)
     for index, armor in ipairs(armors) do
-        Add(armor, armor, 68, (index - 1) * 70, -289,
+        Add(armor, armor, 68, (index - 1) * 70, -262,
             function() return Oak.filters.armor[armor] end, function() Toggle(Oak.filters.armor, armor) end)
     end
-    Heading(drawer, "Playstyle", -324)
+    Heading(drawer, "Playstyle", -293)
     for index, style in ipairs(Oak.playstyles) do
-        Add("style" .. style, GetGeneralPlaystyleString(style), 134, (index - 1) % 2 * 140, -341 - math.floor((index - 1) / 2) * 26,
+        Add("style" .. style, GetGeneralPlaystyleString(style), 134, (index - 1) % 2 * 140, -309 - math.floor((index - 1) / 2) * 24,
             function() return Oak.filters.styles[style] end, function() Toggle(Oak.filters.styles, style) end)
     end
-    Heading(drawer, "Listing", -402)
-    Add("fits", "Has room for my whole group", 270, 0, -445, function() return Oak.filters.fits end, function()
+    Heading(drawer, "Listing", -365)
+    Add("fits", "Has room for my whole group", 270, 0, -405, function() return Oak.filters.fits end, function()
         Oak.filters.fits = not Oak.filters.fits or nil
         Oak.Refilter()
     end)
     drawer.languages = Button(drawer, "", 134, Oak.ShowLanguageMenu, { arrow = true })
-    drawer.languages:SetPoint("TOPLEFT", MARGIN, -476)
+    drawer.languages:SetPoint("TOPLEFT", MARGIN, -436)
     drawer.hidden = Button(drawer, "", 134, Oak.ShowHiddenMenu, { arrow = true })
-    drawer.hidden:SetPoint("TOPRIGHT", -MARGIN, -476)
-    Add("friendly", "New players welcome", 270, 0, -419, function() return Oak.filters.friendly end, function()
+    drawer.hidden:SetPoint("TOPRIGHT", -MARGIN, -436)
+    Add("friendly", "New players welcome", 270, 0, -381, function() return Oak.filters.friendly end, function()
         Oak.filters.friendly = not Oak.filters.friendly
         Oak.Refilter()
     end)
-    Add("beside", "Open panels beside the window", 270, 0, -512, function() return Oak.db.panelsBeside end, function()
+    Add("beside", "Open panels beside the window", 270, 0, -473, function() return Oak.db.panelsBeside end, function()
         Oak.db.panelsBeside = not Oak.db.panelsBeside
         Oak.LayoutDrawers()
         Oak.SyncTutorial()

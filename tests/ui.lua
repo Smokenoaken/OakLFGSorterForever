@@ -278,6 +278,9 @@ check(not drawers.filters:IsShown(), "closed filters stay closed")
 Oak.ToggleDrawer("filters")
 Oak.frame:Hide(); Oak.frame:Show()
 check(drawers.filters:IsShown(), "open filters return with the window")
+for _, check_ in pairs(drawers.filters.checks) do
+    check(-check_.point[3] + check_.height <= 594 - 37 - 16 - 28, "filters end above the footer when the panel covers the list")
+end
 -- Where the panel goes depends on the room around the window.
 local insets
 Oak.frame.SetClampRectInsets = function(_, ...) insets = { ... } end
