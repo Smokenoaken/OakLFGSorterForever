@@ -249,6 +249,8 @@ function Oak.Check(parent, label, width, get, toggle, color)
             self.box.fill:SetGradient("VERTICAL", CreateColor(r, g, b, 1), CreateColor(r, g, b, 1))
         end
     end
+    check:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
+    check:SetScript("OnDisable", function(self) self:SetAlpha(0.4) end)
     check:SetScript("OnClick", function(self)
         toggle()
         self:Refresh()

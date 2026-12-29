@@ -2,7 +2,7 @@ local Oak, checks = {}, 0
 local function check(value, label) assert(value, label); checks = checks + 1 end
 local function noop() end
 local methods = {}
-for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks" }) do methods[key] = noop end
+for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks", "SetNumeric" }) do methods[key] = noop end
 local function object()
     return setmetatable({ scripts = {}, events = {}, shown = true, text = "", enabled = true }, { __index = methods })
 end
@@ -119,6 +119,7 @@ time=function() return 5000 end
 local clock=100
 GetTime=function() return clock end
 local inGroup, isLeader = false, false
+GetLocale=function() return "enUS" end
 IsInGroup=function() return inGroup end
 UnitIsGroupLeader=function() return isLeader end
 GetNumGroupMembers=function() return 3 end
@@ -145,7 +146,7 @@ function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; re
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
 CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","Skin","UI","Listing","Tutorial","Core","MinimapButton"}) do
+for _,name in ipairs({"Data","GearScore","Skin","UI","Listing","Ratings","Tutorial","Core","MinimapButton"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -182,45 +183,94 @@ Oak.LayoutDrawers()
 local drawers = Oak.frame.drawers
 local guide = Oak.tutorialPanel
 local function Press(key) guide[key].scripts.OnClick(guide[key]) end
-check(guide:IsShown() and guide.groups:IsShown() and guide.players:IsShown() and not guide.next:IsShown(), "tutorial opens with a choice on first use")
-Press("groups")
-check(guide.count.text == "1 of 8" and Oak.filters.kind == "All", "groups path starts")
+local function Pick(topic) guide.topics[topic].scripts.OnClick(guide.topics[topic]) end
+local function Finish() while guide.next:IsShown() do Press("next") end end
+check(guide:IsShown() and guide.topics.groups:IsShown() and guide.auto.checked and not guide.next:IsShown(), "help opens with a menu on first use")
+check(not Oak.db.helpNew and not Oak.frame.help.dot:IsShown() and guide.topics.ratings.info.text == "3 steps", "nothing is marked new for a new user")
+Pick("groups")
+check(guide.count.text == "1 of 4" and Oak.filters.kind == "All" and not guide.topics.groups:IsShown() and not guide.back:IsShown(), "a topic starts")
 Press("next")
-check(Oak.filters.kind == "Group" and guide.off:IsShown(), "groups path shows the groups tab")
+check(Oak.filters.kind == "Group" and guide.back:IsShown(), "groups topic shows the groups tab")
 Oak.ToggleDrawer("filters")
-check(not guide:IsShown() and Oak.tutorialState.step == 2, "tutorial steps aside for a drawer")
+check(not guide:IsShown() and Oak.tutorialState.step == 2, "help steps aside for a panel that covers the list")
 Oak.ToggleDrawer("filters")
-check(guide:IsShown() and guide.count.text == "2 of 8", "tutorial resumes on the same step")
-Press("back"); Press("back")
-check(guide.groups:IsShown(), "back returns to the choice")
-Press("groups")
-for _ = 1, 7 do Press("next") end
-check(guide.done:IsShown() and guide.again:IsShown() and guide.other:IsShown() and not guide.next:IsShown(), "last step asks about next time")
-Press("other")
-check(guide.count.text == "1 of 2" and Oak.filters.kind == "Player", "second path skips the steps both share")
+check(guide:IsShown() and guide.count.text == "2 of 4", "help resumes on the same step")
+Oak.db.panelsBeside = true
+Oak.LayoutDrawers(); Oak.SyncTutorial()
+Press("back")
+check(guide.count.text == "1 of 4", "back goes one step back")
+Press("all")
+check(guide.topics.groups:IsShown() and not guide.topics.groups.done:IsShown(), "an unfinished topic is not checked off")
+Pick("groups"); Finish()
+check(guide.done:IsShown() and guide.count.text == "4 of 4", "the last step offers Done")
+Press("all")
+check(guide.topics.groups.done:IsShown() and not guide.topics.groups.info:IsShown() and Oak.db.tutorial, "a finished topic is checked off")
+for _, topic in ipairs(Oak.tutorialTopics) do
+    local steps = Oak.TutorialSteps(topic)
+    Pick(topic.key)
+    for index, step in ipairs(steps) do
+        local open
+        for name, drawer in pairs(drawers) do if drawer:IsShown() then open = name end end
+        check(guide.title.text == step.title and guide.count.text == index .. " of " .. #steps, topic.key .. " step " .. index)
+        check(open == step.drawer and guide:IsShown() and guide.outline:IsShown(), topic.key .. " step " .. index .. " shows its panel")
+        check(#step.text <= 150, topic.key .. " step " .. index .. " stays short")
+        if index < #steps then Press("next") end
+    end
+    Press("all")
+    for _, drawer in pairs(drawers) do check(not drawer:IsShown(), topic.key .. " closes the panel it opened") end
+end
+check(not Oak.db.filtersOpen, "help does not leave filters open")
+-- Panels that cover the list still show for their own step.
+Oak.db.panelsBeside = false
+Oak.LayoutDrawers()
+Pick("ratings")
+check(not Oak.panelSide and drawers.ratings:IsShown() and guide:IsShown() and guide.point[2] == 156, "help sits left of a panel that covers the list")
+Oak.db.panelsBeside = true
+Oak.LayoutDrawers(); Oak.SyncTutorial()
+check(guide.point[2] == 456, "help sits beside a panel on the right")
+Oak.ToggleDrawer("ratings", false)
+check(guide:IsShown() and not guide.outline:IsShown(), "closing the panel hides its outline")
 Press("next")
-check(Oak.filters.kind == "Player" and guide.done:IsShown() and not guide.other:IsShown(), "players path follows and ends")
-Press("again")
-check(Oak.db.tutorial and not guide:IsShown(), "tutorial can be kept for next time")
+check(drawers.ratings:IsShown() and guide.outline:IsShown(), "the next step opens it again")
+Finish(); Press("done")
+check(Oak.db.tutorial == false and not guide:IsShown() and not drawers.ratings:IsShown() and Oak.frame.notice.text:find("Help"), "done stops it from opening and says where to find it")
+-- Filters someone already had open stay open.
+Oak.ToggleDrawer("filters", true)
+Oak.frame.help.scripts.OnClick(Oak.frame.help)
+Pick("filters"); Finish()
+check(drawers.filters:IsShown() and Oak.db.filtersOpen, "filters that were open stay open")
+Oak.frame.help.scripts.OnClick(Oak.frame.help)
+check(not guide:IsShown() and drawers.filters:IsShown(), "help button closes help")
+Oak.ToggleDrawer("filters", false)
 Oak.frame:Hide(); Oak.frame:Show()
-check(guide:IsShown(), "kept tutorial returns on open")
+check(not guide:IsShown(), "help stays off")
+Oak.ShowOptions()
+local tutorialCheck = drawers.options.checks.tutorial
+check(not tutorialCheck.checked, "options show it off")
+tutorialCheck.scripts.OnClick(tutorialCheck)
+check(Oak.db.tutorial and tutorialCheck.checked, "options turn it back on")
+Oak.frame:Hide(); drawers.options:Hide(); Oak.frame:Show()
+check(guide:IsShown() and guide.auto.checked, "help returns on open")
 Oak.frame:Hide()
 check(not Oak.tutorialState and Oak.db.tutorial, "closing the window keeps the setting")
 Oak.frame:Show()
-Press("off")
-check(Oak.db.tutorial == false and not guide:IsShown(), "tutorial turns off part way")
-Oak.frame:Hide(); Oak.frame:Show()
-check(not guide:IsShown(), "tutorial stays off")
-Oak.ShowOptions()
-local tutorialCheck = drawers.options.checks.tutorial
-check(not tutorialCheck.checked, "options show tutorial off")
-tutorialCheck.scripts.OnClick(tutorialCheck)
-check(Oak.db.tutorial and tutorialCheck.checked, "options turn tutorial back on")
-tutorialCheck.scripts.OnClick(tutorialCheck)
+guide.auto.scripts.OnClick(guide.auto)
+check(Oak.db.tutorial == false and guide:IsShown(), "it can be turned off from the menu without closing")
+Oak.CloseTutorial(); Oak.ShowOptions()
 drawers.options.startTutorial.scripts.OnClick()
-check(guide:IsShown() and not drawers.options:IsShown() and Oak.db.tutorial == false, "options replay without changing the setting")
-Press("players"); check(guide.count.text == "1 of 7", "players path is complete on its own"); for _ = 1, 6 do Press("next") end; Press("done")
-check(Oak.db.tutorial == false and not guide:IsShown(), "done turns tutorial off")
+check(guide:IsShown() and not drawers.options:IsShown() and Oak.db.tutorial == false, "options open help without changing the setting")
+Oak.CloseTutorial()
+-- Someone coming from an earlier version
+Oak.db.learned, Oak.db.helpNew, Oak.db.helpSeen = {}, true, nil
+Oak.Render()
+check(Oak.frame.help.dot:IsShown(), "help points out new features after an update")
+SlashCmdList.OAKLFGFOREVER("help")
+check(guide:IsShown() and not Oak.frame.help.dot:IsShown() and guide.topics.ratings.info.text == "New" and guide.topics.groups.info.text == "4 steps", "new topics are marked")
+Pick("ratings"); Finish(); Press("all")
+check(guide.topics.ratings.done:IsShown(), "a finished new topic loses its mark")
+Oak.CloseTutorial()
+Oak.db.panelsBeside = false
+Oak.LayoutDrawers()
 Oak.ClearFilters()
 check(not drawers.filters:IsShown() and not drawers.options:IsShown(), "drawers start closed")
 Oak.ShowOptions()
@@ -277,6 +327,9 @@ check(not drawers.filters:IsShown(), "closed filters stay closed")
 Oak.ToggleDrawer("filters")
 Oak.frame:Hide(); Oak.frame:Show()
 check(drawers.filters:IsShown(), "open filters return with the window")
+for _, check_ in pairs(drawers.filters.checks) do
+    check(-check_.point[3] + check_.height <= 594 - 37 - 16 - 28, "filters end above the footer when the panel covers the list")
+end
 -- Where the panel goes depends on the room around the window.
 local insets
 Oak.frame.SetClampRectInsets = function(_, ...) insets = { ... } end
@@ -348,12 +401,36 @@ for _, key in ipairs({ "DRUID", "Leather", "friendly" }) do checks_[key].scripts
 check(Oak.filters.classes.DRUID and Oak.filters.armor.Leather and Oak.filters.friendly, "panel checkboxes update filters")
 check(checks_.DRUID.checked and Oak.frame.filterButton.label.text == "Filters (3)", "panel state shown")
 for _, class in ipairs({ "MAGE", "PRIEST", "ROGUE" }) do checks_[class].scripts.OnClick(checks_[class]) end
+check(#Oak.GetFilterTags() == 6, "six tags so far")
+local levelBoxes = drawers.filters.levels
+levelBoxes.minLevel:SetText("40")
+check(Oak.filters.minLevel == 40 and Oak.GetFilterTags()[1].label == "Level 40+", "lowest level alone")
+levelBoxes.maxLevel:SetText("35")
+check(Oak.GetFilterTags()[1].label == "Level 35-40", "level range reads low to high")
+Oak.GetFilterTags()[1].remove()
+check(not Oak.filters.minLevel and not Oak.filters.maxLevel and levelBoxes.maxLevel.text == "", "level tag empties both boxes")
+checks_.style2.scripts.OnClick(checks_.style2)
+check(Oak.filters.styles[2] and Oak.GetFilterTags()[6].label == "Style2", "playstyle filter")
+Oak.filters.styles[2] = nil
+checks_.fits.scripts.OnClick(checks_.fits)
+check(Oak.filters.fits and #Oak.GetFilterTags() == 6 and not checks_.fits.enabled, "group room waits until you are in a group")
+inGroup = true
+Oak.Render()
+check(Oak.GetFilterTags()[6].label == "Fits my group" and checks_.fits.enabled, "group room applies in a group")
+inGroup = false
+checks_.style3.scripts.OnClick(checks_.style3)
+levelBoxes.minLevel:SetText("12")
+Oak.filters.styles[3] = nil
+Oak.ClearLevels()
+Oak.filters.fits = nil
+Oak.Refilter()
 local shownTags, lastTag = 0, nil
 for _, chip in ipairs(Oak.frame.chips) do if chip:IsShown() then shownTags, lastTag = shownTags + 1, chip end end
 check(lastTag.tag.label == 7 - shownTags .. " more", "extra tags collapse")
 Oak.frame.clearFilters.scripts.OnClick()
 check(Oak.filters.kind == "All" and not next(Oak.filters.openRoles) and not next(Oak.filters.playerRoles)
-    and not next(Oak.filters.classes) and not next(Oak.filters.armor) and not Oak.filters.friendly, "clear all resets every filter")
+    and not next(Oak.filters.classes) and not next(Oak.filters.armor) and not next(Oak.filters.styles) and not Oak.filters.minLevel
+    and levelBoxes.minLevel.text == "" and not Oak.filters.fits and not Oak.filters.friendly, "clear all resets every filter")
 check(not checks_.DRUID.checked and not Oak.frame.clearFilters:IsShown(), "cleared filters reset visible controls")
 Oak.ToggleDrawer("filters")
 Oak.results={}
@@ -368,6 +445,54 @@ check(Oak.frame.status.text == "0 groups, 20 players" and Oak.frame.kindButtons.
 local row = Oak.frame.rows[1]
 check(row.invite:IsShown() and row.message:IsShown() and not row.whisper:IsShown() and not row.edit:IsShown(), "player row actions")
 check(row.slots[1]:IsShown() and row.slots[2]:IsShown() and not row.slots[3]:IsShown(), "offered roles drawn")
+-- Friends and guildmates
+Oak.results[1].known, Oak.results[2].known = "friend", "both"
+Oak.Refilter()
+check(row.known:IsShown() and row.fields.detail.text == "|cff82c5ffFriend|r" and not Oak.frame.rows[3].known:IsShown(), "friend is marked")
+check(Oak.frame.rows[2].fields.detail.text:find("Friend+Guild", 1, true), "friend and guildmate are both named")
+local lines = {}
+GameTooltip.SetOwner, GameTooltip.SetText, GameTooltip.Show = noop, noop, noop
+GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+GameTooltip.AddDoubleLine = noop
+C_LFGList.GetSearchResultPlayerInfo = noop
+Oak.results[1].size = 1
+C_LFGList.GetSearchResultFriends = function() return {}, { "Mira Vale" }, {} end
+row.scripts.OnEnter(row)
+check(table.concat(lines, "\n"):find("Friends: Mira Vale", 1, true), "tooltip names friends")
+C_LFGList.GetSearchResultFriends, lines = nil, {}
+row.scripts.OnEnter(row)
+check(table.concat(lines, "\n"):find("On your friends list", 1, true), "tooltip works without names")
+Oak.results[1].known, Oak.results[2].known, Oak.results[1].size = nil, nil, nil
+Oak.Refilter()
+-- Hiding players from the row menu
+local searches, realSearch = 0, Oak.Search
+Oak.Search = function() searches = searches + 1 end
+check(not drawers.filters.hidden.enabled, "nobody hidden at first")
+row.scripts.OnMouseDown(row)
+row.scripts.OnClick(row, "LeftButton")
+check(not menuItems["Hide this player"], "left click opens no menu")
+row.scripts.OnClick(row, "RightButton")
+menuItems["Hide this player"]()
+check(Oak.db.hidden.Player1 and Oak.visible[1].name == "Player2" and Oak.playerCount == 19 and Oak.loadedPlayers == 19, "hidden player leaves the list and totals")
+check(Oak.frame.notice.text:find("Undo it in Filters", 1, true), "hiding says how to undo it")
+Oak.ToggleDrawer("filters", true)
+check(drawers.filters.hidden.enabled and drawers.filters.hidden.label.text == "Hidden (1)", "filters count hidden players")
+Oak.ShowHiddenMenu(row)
+menuItems.Player1()
+check(not next(Oak.db.hidden) and Oak.playerCount == 20, "hidden player can be shown again")
+Oak.HidePlayer("Player1"); Oak.HidePlayer("Player2")
+Oak.ShowHiddenMenu(row)
+menuItems["Show everyone"]()
+check(not next(Oak.db.hidden) and Oak.playerCount == 20, "everyone can be shown again")
+Oak.ShowLanguageMenu(row)
+check(menuItems["Deutsch"] and not menuItems["English"], "other languages offered")
+menuItems["Deutsch"]()
+check(Oak.char.languages.deDE and searches == 1 and drawers.filters.languages.label.text == "Languages (2)", "another language searches again")
+menuItems["Only English"]()
+check(not next(Oak.char.languages) and searches == 2 and drawers.filters.languages.label.text == "My language", "back to your own language")
+Oak.Search = realSearch
+Oak.ToggleDrawer("filters", false)
+row = Oak.frame.rows[1]
 local invited, whispered
 Oak.Invite = function(id) invited = id; return true end
 Oak.Whisper = function(id) whispered = id end
@@ -702,5 +827,78 @@ check(resumed == "2:7", "last search runs on first open")
 resumed = nil
 SlashCmdList.OAKLFGFOREVER(""); SlashCmdList.OAKLFGFOREVER("")
 check(resumed == nil, "later opens do not search again")
+-- GearScore column
+local headers, option = Oak.frame.headers, Oak.frame.drawers.options.checks.gearScore
+check(not headers.gearScore:IsShown() and not option:IsShown() and headers.zone.width == 118, "no GearScore column or option without the addon")
+GearscoreForeverDB = { players = { x = { s = 500, i = 50, n = "Player2", t = 4000 }, y = { s = 800, i = 60, n = "Player3", t = 4000 } } }
+C_AddOns.IsAddOnLoaded = function() return true end
+Oak.frame, Oak.resumed = nil, true
+SlashCmdList.OAKLFGFOREVER("")
+headers, option = Oak.frame.headers, Oak.frame.drawers.options.checks.gearScore
+check(headers.gearScore:IsShown() and option:IsShown(), "GearScore column and option appear with the addon")
+local last = headers.age
+check(last.point[2] + last.width == 669, "columns still end where the buttons start")
+Oak.results = {}
+for index = 1, 3 do
+    Oak.results[index] = { id = index, name = "Player" .. index, kind = "Player", class = "DRUID", level = 25, activity = "", zone = "",
+        note = "", style = "", age = 30, roles = { TANK = 1, HEALER = 0, DAMAGER = 0 }, hasSelf = false, searchText = "" }
+end
+wipe(Oak.filters.openRoles); Oak.filters.zone, Oak.filters.myZone, Oak.filters.kind = nil, nil, "All"
+headers.gearScore.scripts.OnClick(headers.gearScore)
+local shownRows = Oak.frame.rows
+check(shownRows[1].fields.gearScore.text == "800" and shownRows[2].fields.gearScore.text == "500" and shownRows[3].fields.gearScore.text == "-", "first click puts the highest score on top")
+option.scripts.OnClick(option)
+check(not headers.gearScore:IsShown() and not shownRows[1].fields.gearScore:IsShown() and Oak.sortKey == "age" and headers.zone.width == 118, "turning it off restores the columns and sort")
+option.scripts.OnClick(option)
+check(headers.gearScore:IsShown() and shownRows[1].fields.gearScore:IsShown(), "it can be turned back on")
+Oak.char.sortKey, Oak.db.gearScore, Oak.frame = "gearScore", false, nil
+SlashCmdList.OAKLFGFOREVER("")
+check(Oak.sortKey == "age", "a saved GearScore sort falls back when the column is gone")
+-- Ratings
+RAID_CLASS_COLORS.DRUID = { r = 1, g = 0.5, b = 0 }
+Oak.results = {}
+for index = 1, 3 do
+    Oak.results[index] = { id = index, name = "Player " .. index, kind = "Player", class = "DRUID", level = 25, activity = "", zone = "",
+        note = "", style = "", age = 30 * index, roles = { TANK = 1, HEALER = 0, DAMAGER = 0 }, hasSelf = false, searchText = "" }
+end
+wipe(Oak.filters.openRoles); Oak.filters.kind, Oak.sortKey, Oak.descending = "All", "age", false
+Oak.Refilter()
+local rows, ratings = Oak.frame.rows, Oak.frame.drawers.ratings
+check(not rows[1].thumb:IsShown() and rows[1].fields.name.width == 134, "unrated players show no thumb")
+check(rows[1].fields.detail.text == "" and rows[1].fields.name.point[3] == 0, "a player's row shows the name alone, without the class")
+rows[2].scripts.OnMouseDown(rows[2])
+rows[2].scripts.OnClick(rows[2], "RightButton")
+menuItems["Thumbs up"]()
+check(rows[2].thumb:IsShown() and rows[2].fields.name.width == 120 and Oak.db.ratings["player 2"].class == "DRUID", "right-click rates a listing")
+Oak.frame.ratings.scripts.OnClick()
+check(ratings:IsShown() and ratings.empty:IsShown(), "ratings panel opens without recent players")
+ratings.tabs.rated.scripts.OnClick()
+check(ratings.rows[1].name.text == "Player 2" and ratings.rows[1].thumbs[1].active and not ratings.rows[2]:IsShown(), "rated players are listed")
+ratings.checks.best.scripts.OnClick(ratings.checks.best)
+check(rows[1].result.name == "Player 2" and Oak.sortKey == "rating" and ratings.checks.best.checked, "best rated first")
+ratings.rows[1].thumbs[-1].scripts.OnClick()
+check(rows[3].result.name == "Player 2" and ratings.rows[1].thumbs[-1].active, "changing a thumb re-sorts the list")
+ratings.checks.hide.scripts.OnClick(ratings.checks.hide)
+check(#Oak.visible == 2 and Oak.GetFilterTags()[1].label == "No thumbs down", "thumbs down are hidden and shown as a filter")
+Oak.ClearFilters()
+check(#Oak.visible == 3 and not ratings.checks.hide.checked, "clearing filters brings them back")
+ratings.checks.best.scripts.OnClick(ratings.checks.best)
+check(Oak.sortKey == "age", "best rated first turns off")
+ratings.rows[1].scripts.OnClick(ratings.rows[1])
+local window = Oak.rateWindow
+check(window:IsShown() and window.rows[1].name.text == "Player 2" and not window.rows[2]:IsShown() and window.height == 180, "one person opens with a note box")
+window.rows[1].note:SetText("Left early")
+check(Oak.GetRating("Player 2").note == "Left early", "notes are saved")
+Oak.OpenRate({ { name = "Player 1" }, { name = "Player 2" } }, "Stockade")
+check(window.rows[1].note.text == "" and window.rows[2].note.text == "Left early" and not Oak.GetRating("Player 1") and window.title.text == "How was your group?", "opening a group saves nothing")
+local many = {}
+for index = 1, 6 do many[index] = { name = "Guest " .. index } end
+Oak.OpenRate(many, "Stockade")
+check(window.rows[4].name.text == "Guest 4" and window.done.label.text == "Next", "a larger group starts with four people")
+window.done.scripts.OnClick()
+check(window:IsShown() and window.rows[2].name.text == "Guest 6" and not window.rows[3]:IsShown() and window.done.label.text == "Done", "the rest are on the next page")
+window.done.scripts.OnClick()
+check(not window:IsShown() and ratings.rows[1].detail.text == "Left early", "closing shows the note in the panel")
+Oak.ToggleDrawer("ratings", false)
 print(string.format("PASS: %d UI startup, menu, scrolling, and state checks (mock frames)",checks))
 

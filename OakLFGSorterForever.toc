@@ -7,13 +7,16 @@
 ## X-Wago-ID: rNkg0BNa
 ## SavedVariables: OakLFGSorterForeverDB
 ## SavedVariablesPerCharacter: OakLFGSorterForeverCharDB
+## OptionalDeps: Gearscore_Forever
 ## IconTexture: Interface\AddOns\OakLFGSorterForever\Media\Logo.tga
 
 Supporters.lua
 Data.lua
+GearScore.lua
 Skin.lua
 UI.lua
 Listing.lua
+Ratings.lua
 Tutorial.lua
 Core.lua
 MinimapButton.lua

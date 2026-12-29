@@ -2,7 +2,6 @@ local _, Oak = ...
 local Text, Button = Oak.Text, Oak.Button
 local MARGIN, WIDTH, HALF = 14, 276, 134
 local MAX_ACTIVITIES = 16
-local PLAYSTYLES = { 1, 2, 3, 4 } -- Enum.LFGEntryGeneralPlaystyle, without None
 local roleNames = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
 
 -- The listing being written. It is saved per character, so the next one starts from the last.
@@ -533,7 +532,7 @@ end
 local function ShowPlaystyleMenu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, menu)
         menu:CreateTitle("Playstyle")
-        for _, style in ipairs(PLAYSTYLES) do
+        for _, style in ipairs(Oak.playstyles) do
             menu:CreateRadio(GetGeneralPlaystyleString(style), function() return Form().playstyle == style end, function()
                 Form().playstyle = style
                 Changed()
