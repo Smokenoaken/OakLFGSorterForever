@@ -290,13 +290,17 @@ function Oak.BuildRatings(frame)
     return drawer
 end
 
--- Opened by a click, which the game may need before it loads recent allies.
-function Oak.ToggleRatings()
+-- Runs from a click, which the game may need before it loads recent allies.
+function Oak.RequestRecentPlayers()
     local allies = C_RecentAllies
     if allies and allies.IsRecentAllyDataReady and allies.TryRequestRecentAlliesData and not InCombatLockdown()
         and (not allies.IsSystemEnabled or allies.IsSystemEnabled()) and not allies.IsRecentAllyDataReady() then
         allies.TryRequestRecentAlliesData()
     end
+end
+
+function Oak.ToggleRatings()
+    Oak.RequestRecentPlayers()
     Oak.ToggleDrawer("ratings")
 end
 

@@ -17,7 +17,7 @@ leader or invite a solo player using Forever's native group finder flow.
 - A mark on listings that have a friend (blue) or guildmate (green) in them.
 - A sortable GearScore column when the GearScore (Forever) addon is installed.
 - Class-colored member names, levels, classes, and roles in tooltips.
-- A short tutorial for finding groups and finding players. Turn it off or replay it in Options.
+- Help: a menu of short topics that point at the real controls. Open it from the title bar.
 - A pinned row for your own listing.
 - Private thumbs up or down and notes for players, with a recent players list and a question after dungeons.
 - Native whisper and invitation actions.
@@ -37,6 +37,7 @@ one is missing.
 
 - `/sorter` or `/oaklfgforever`: open or close the window.
 - `/sorter reset`: reset position and scale.
+- `/sorter help`: open the window with Help.
 - `/sorter rate`: rate your party. `/sorter rate First Last` rates one player.
 - Keybindings: under Oak LFG Sorter - Forever, bind Open / Close Sorter.
 - Blizzard's LFG eye: left-click opens Oak, in the game menu or by the minimap while listed.

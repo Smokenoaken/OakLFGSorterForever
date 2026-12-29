@@ -313,6 +313,13 @@ local function Slash(message)
     if message == "reset" then Oak.ResetPosition(); return end
     local command, name = message:match("^(%S+)%s*(.-)%s*$")
     if command == "rate" then Oak.RateCommand(name); return end
+    if command == "help" then
+        if not Oak.EnsureUI() then return end
+        Oak.frame:Show()
+        Oak.StartTutorial()
+        Oak.ResumeSearch()
+        return
+    end
     if Oak.frame and Oak.frame:IsShown() then Oak.frame:Hide(); return end
     if Oak.EnsureUI() then
         Oak.frame:Show()
@@ -367,6 +374,8 @@ loader:SetScript("OnEvent", function(self, _, name)
         if Oak.db.openFromEye == nil then Oak.db.openFromEye = true end
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
         if Oak.db.roleIcons ~= "blizzard" then Oak.db.roleIcons = "outline" end
+        -- Topics finished in Help. Someone who used an earlier version gets the new ones pointed out.
+        if not Oak.db.learned then Oak.db.learned, Oak.db.helpNew = {}, Oak.db.tutorial ~= nil end
         if Oak.db.tutorial == nil then Oak.db.tutorial = true end
         SLASH_OAKLFGFOREVER1 = "/sorter"
         SLASH_OAKLFGFOREVER2 = "/oaklfgforever"

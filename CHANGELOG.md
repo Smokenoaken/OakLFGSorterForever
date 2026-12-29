@@ -1,5 +1,7 @@
 ## Unreleased
 
+- The tutorial is now Help, a menu of short topics you can take in any order: finding groups or players, listing yourself, reading the list, filters, ratings, and options. It opens the real panels as it explains them.
+- Open Help any time from the title bar or with /sorter help. Finished topics get a check, and topics about new features are marked after this update.
 - Filter by level range. Groups go by their leader's level, which the Level column now shows.
 - Filter by playstyle.
 - When you're in a group, show only groups with room for all of you, including your group's picked roles.
