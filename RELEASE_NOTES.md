@@ -1,9 +1,11 @@
-- List yourself or your group from Oak: post, update, and remove a listing without opening Blizzard's window.
-- List a group for a quest: right-click it in your quest log or tracker, or use From a quest in the listing panel. Oak picks the zone or dungeon and shows you the quest name to type in your note. EllesmereUI's quest tracker gets a small Oak button on each quest instead.
-- Save listings you post often and pick them again later. WoW doesn't let addons fill in the note, so Oak reminds you what it said.
-- Your filters, category, activities, and sorting are remembered for each character.
-- Rows you've whispered or invited fade and get a check for two hours.
-- Separate whisper messages for groups and players, with {role}, {activity}, {level}, {class}, and {name} filled in. Use example fills in a message to start from.
-- Filters, Options, and the listing panel open beside the window, so they no longer cover the list. Turn it off in the Filters panel.
-- The tutorial now covers filters, listing yourself, notes, and saved whispers. Replay it from Options.
-- Left-clicking Blizzard's LFG eye opens Oak. Turn it off in Options. Right-click still works as before.
+- New filters: level range, playstyle, and groups with room for your whole group. Group levels go by the leader, which the Level column now shows.
+- The Filters button lights up while anything narrows the list, and its x resets everything. If your filters hide every listing, the list says so.
+- Rate players with a private thumbs up or down and a note. After a dungeon, Oak asks how your group was. You can turn that off in the window or under Ratings.
+- The Ratings panel lists people you grouped with recently and everyone you've rated. Put the best rated first, or hide people you gave a thumbs down.
+- Listings with a friend or guildmate in them get a colored bar and say Friend or Guild.
+- Right-click a row to whisper, invite, rate, or hide someone. Bring hidden people back from Filters.
+- Search for listings in other languages too, from Filters.
+- Notes on listings are larger, brighter, and on their own line.
+- With the GearScore (Forever) addon, point at a row to see the scores it knows. Turn on the GS column in Options to sort by GearScore.
+- The tutorial is now Help, a menu of short topics you can open any time from the title bar or with /sorter help.
+- Players' rows no longer spell out the class, since the name's color shows it. Point at a row to see it.
