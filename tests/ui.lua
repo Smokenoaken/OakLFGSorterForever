@@ -777,15 +777,40 @@ check(questItems[1], "Blizzard's tracker menu lists the hovered quest")
 over = false
 TrackerMenu()
 check(not questItems[1], "tracker menu ignores a quest the mouse has left")
-Oak.InstallQuestTracker()
+Oak.UpdateQuestTracker()
 local rowHook
 EllesmereUI = { RegisterQuestTrackerRow = function(id, callback, width) assert(id == "OakLFGSorterForever" and width <= 64); rowHook = callback; return true end }
-Oak.InstallQuestTracker()
+local logOption, trackerOption = drawers.options.checks.questLog, drawers.options.checks.questTracker
+check(Oak.db.questLog and Oak.db.questTracker, "quest options start on")
+Oak.db.questTracker = false
+Oak.UpdateQuestTracker()
+check(not rowHook, "turned off at login, Oak takes no room in EllesmereUI's tracker")
+Oak.db.questTracker = true
+Oak.UpdateQuestTracker()
 local trackerSlot, made, RealCreate = object(), nil, CreateFrame
 CreateFrame = function(...) made = RealCreate(...); return made end
 rowHook(trackerSlot, 1)
 CreateFrame = RealCreate
 local trackerButton = made
+trackerOption.scripts.OnClick(trackerOption)
+check(not Oak.db.questTracker and not trackerButton:IsShown(), "tracker option hides the icon at once")
+rowHook(trackerSlot, 1)
+check(not trackerButton:IsShown(), "the icon stays hidden when the tracker redraws")
+over = true
+TrackerMenu()
+check(not questItems[1], "tracker option removes the entry from Blizzard's tracker menu")
+questMenu({ questID = 3 }, { CreateButton = function() questItems[1] = true end })
+check(questItems[1], "tracker option leaves the quest log alone")
+logOption.scripts.OnClick(logOption)
+trackerOption.scripts.OnClick(trackerOption)
+check(trackerButton:IsShown(), "turning the tracker option on brings the icon back")
+questItems[1] = nil
+questMenu({ questID = 3 }, { CreateButton = function() questItems[1] = true end })
+check(not questItems[1], "quest log option removes the entry from the quest log menu")
+TrackerMenu()
+check(questItems[1], "quest log option leaves the tracker alone")
+logOption.scripts.OnClick(logOption)
+over = false
 Oak.ToggleDrawer("listing", false)
 trackerButton.scripts.OnClick(trackerButton)
 check(realPanel:IsShown() and Oak.char.listing.category == 116, "EllesmereUI's tracker button lists that quest")

@@ -1,3 +1,7 @@
+## 1.1.1
+
+- Choose where Oak shows up on your quests. Options has separate switches for the quest log's right-click entry and for the quest tracker, including the small Oak icon in EllesmereUI's tracker.
+
 ## 1.1.0
 
 - The tutorial is now Help, a menu of short topics you can take in any order: finding groups or players, listing yourself, reading the list, filters, ratings, and options. It opens the real panels as it explains them.

@@ -430,7 +430,9 @@ end
 -- Adds the entry to the menus Blizzard shows when you right-click a quest. EllesmereUI
 -- restyles the quest log but keeps Blizzard's rows and menu, so this covers it as well.
 if Menu and Menu.ModifyMenu then
-    local function FromOwner(owner, menu) AddQuestEntry(owner and owner.questID, menu) end
+    local function FromOwner(owner, menu)
+        if Oak.db.questLog then AddQuestEntry(owner and owner.questID, menu) end
+    end
     Menu.ModifyMenu("MENU_QUEST_MAP_LOG_TITLE", FromOwner)
     Menu.ModifyMenu("MENU_QUEST_LOG_POPUP_DETAIL_FRAME", FromOwner)
     -- The tracker's menu doesn't say which quest it is for, so remember the one under the mouse.
@@ -439,7 +441,7 @@ if Menu and Menu.ModifyMenu then
         EventRegistry:RegisterCallback("OnQuestBlockHeader.OnEnter", function(_, block) hovered = block end, Oak)
         Menu.ModifyMenu("MENU_QUEST_OBJECTIVE_TRACKER", function(_, menu)
             local header = hovered and hovered.HeaderButton
-            if header and header:IsMouseOver() then AddQuestEntry(hovered.id, menu) end
+            if Oak.db.questTracker and header and header:IsMouseOver() then AddQuestEntry(hovered.id, menu) end
         end)
     end
 end
@@ -447,14 +449,25 @@ end
 -- EllesmereUI's own quest tracker has its own menu, which other addons can't add to. It does
 -- offer them a spot beside each quest title, so Oak puts a small button there.
 local TRACKER_ICON = 14
-function Oak.InstallQuestTracker()
+local trackerButtons, trackerInstalled = {}, false
+
+local function ShowTrackerButton(button)
+    button:SetShown(Oak.db.questTracker and not C_QuestLog.IsComplete(button.questID))
+end
+
+-- Runs at login and whenever the option changes. While the option is off at login, Oak never
+-- asks for the spot, so quest titles keep their full width. Turning it off later hides the
+-- buttons at once, and the spot itself goes away with the next reload.
+function Oak.UpdateQuestTracker()
+    for _, button in pairs(trackerButtons) do ShowTrackerButton(button) end
+    if trackerInstalled or not Oak.db.questTracker then return end
     if not EllesmereUI or not EllesmereUI.RegisterQuestTrackerRow then return end
-    local buttons = {}
+    trackerInstalled = true
     EllesmereUI.RegisterQuestTrackerRow("OakLFGSorterForever", function(slot, questID)
-        local button = buttons[slot]
+        local button = trackerButtons[slot]
         if not button then
             button = CreateFrame("Button", nil, slot)
-            buttons[slot] = button
+            trackerButtons[slot] = button
             button:SetSize(TRACKER_ICON, TRACKER_ICON)
             button:SetPoint("TOPRIGHT")
             button.icon = button:CreateTexture(nil, "ARTWORK")
@@ -474,7 +487,7 @@ function Oak.InstallQuestTracker()
             end)
         end
         button.questID = questID
-        button:SetShown(not C_QuestLog.IsComplete(questID))
+        ShowTrackerButton(button)
     end, TRACKER_ICON + 2)
 end
 

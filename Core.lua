@@ -372,6 +372,8 @@ loader:SetScript("OnEvent", function(self, _, name)
         whispers:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
         if Oak.db.panelsBeside == nil then Oak.db.panelsBeside = true end
         if Oak.db.openFromEye == nil then Oak.db.openFromEye = true end
+        if Oak.db.questLog == nil then Oak.db.questLog = true end
+        if Oak.db.questTracker == nil then Oak.db.questTracker = true end
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
         if Oak.db.roleIcons ~= "blizzard" then Oak.db.roleIcons = "outline" end
         -- Topics finished in Help. Someone who used an earlier version gets the new ones pointed out.

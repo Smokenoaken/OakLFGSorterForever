@@ -756,16 +756,35 @@ local function BuildOptions(frame)
     local hasScores = Oak.HasGearScore()
     local firstCheck, checkStep = hasScores and -190 or -193, hasScores and 20 or 23
     local function PlaceCheck(check, position) check:SetPoint("TOPLEFT", MARGIN, firstCheck - (position - 1) * checkStep) end
-    drawer.checks.openFromEye = Check(lower, "Open Oak from the LFG eye", 276, function() return Oak.db.openFromEye end, function()
-        Oak.db.openFromEye = not Oak.db.openFromEye
-        Oak.UpdateEyes()
-    end)
-    PlaceCheck(drawer.checks.openFromEye, 1)
-    drawer.checks.autoOpen = Check(lower, "Open with Blizzard's browser", 276, function() return Oak.db.autoOpen end, function()
-        Oak.db.autoOpen = not Oak.db.autoOpen
-        Oak.InstallAutoOpen()
-    end)
-    PlaceCheck(drawer.checks.autoOpen, 2)
+    -- Two related choices share a row, so everything stays above the buttons at the bottom,
+    -- even when the panel covers the list and is shorter.
+    local function PairLabel(label, position)
+        local text = Text(lower, 13, "body")
+        text:SetPoint("TOPLEFT", MARGIN, firstCheck - (position - 1) * checkStep - 5)
+        text:SetText(label)
+    end
+    local function PairCheck(key, label, position, x, width, detail, changed)
+        local check = Check(lower, label, width, function() return Oak.db[key] end, function()
+            Oak.db[key] = not Oak.db[key]
+            changed()
+        end)
+        check:SetPoint("TOPLEFT", MARGIN + x, firstCheck - (position - 1) * checkStep)
+        check:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(label)
+            GameTooltip:AddLine(detail, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        check:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        drawer.checks[key] = check
+    end
+    PairLabel("Open Oak with", 1)
+    PairCheck("openFromEye", "LFG eye", 1, 82, 74, "Left-clicking Blizzard's LFG eye opens Oak. Right-click still works as before.", Oak.UpdateEyes)
+    PairCheck("autoOpen", "Blizzard's browser", 1, 160, 118, "Oak opens whenever Blizzard's group browser does.", Oak.InstallAutoOpen)
+    PairLabel("Show Oak in", 2)
+    PairCheck("questLog", "Quest log", 2, 82, 74, "Adds List in OAK to the menu when you right-click a quest in your quest log.", Oak.UpdateQuestTracker)
+    PairCheck("questTracker", "Quest tracker", 2, 160, 118,
+        "Adds List in OAK to the menu when you right-click a tracked quest. In EllesmereUI's tracker, it's the small Oak icon beside each quest.", Oak.UpdateQuestTracker)
     drawer.checks.levels = Check(lower, "Show activities outside my level", 276, function()
         return GetCVarBool("disableSuggestedLevelActivityFilter")
     end, function()

@@ -138,6 +138,9 @@ Oak.tutorialTopics = {
         { drawer = "options", title = "Open Oak faster", y = -330,
             text = "Left-click Blizzard's LFG eye to open Oak. Turn this off if you'd rather have Blizzard's finder there.",
             outline = Around(function(frame) return options(frame).checks.openFromEye end, nil, 0) },
+        { drawer = "options", title = "Oak on your quests", y = -350,
+            text = "Oak can help you list a quest from your quest log or quest tracker. Turn either one off here if you'd rather not see Oak there.",
+            outline = Around(function(frame) return options(frame).checks.questLog end, function(frame) return options(frame).checks.questTracker end, 0) },
     } },
 }
 

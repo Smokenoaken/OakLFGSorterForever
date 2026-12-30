@@ -1,11 +1,2 @@
-- New filters: level range, playstyle, and groups with room for your whole group. Group levels go by the leader, which the Level column now shows.
-- The Filters button lights up while anything narrows the list, and its x resets everything. If your filters hide every listing, the list says so.
-- Rate players with a private thumbs up or down and a note. After a dungeon, Oak asks how your group was. You can turn that off in the window or under Ratings.
-- The Ratings panel lists people you grouped with recently and everyone you've rated. Put the best rated first, or hide people you gave a thumbs down.
-- Listings with a friend or guildmate in them get a colored bar and say Friend or Guild.
-- Right-click a row to whisper, invite, rate, or hide someone. Bring hidden people back from Filters.
-- Search for listings in other languages too, from Filters.
-- Notes on listings are larger, brighter, and on their own line.
-- With the GearScore (Forever) addon, point at a row to see the scores it knows. Turn on the GS column in Options to sort by GearScore.
-- The tutorial is now Help, a menu of short topics you can open any time from the title bar or with /sorter help.
-- Players' rows no longer spell out the class, since the name's color shows it. Point at a row to see it.
+- Choose where Oak shows up on your quests. Options now has separate switches for the quest log and the quest tracker. The tracker switch also covers the small Oak icon in EllesmereUI's tracker. Both start on, as before.
+- In Options, the two ways to open Oak, the LFG eye and Blizzard's browser, now share one row. They work the same as before.
