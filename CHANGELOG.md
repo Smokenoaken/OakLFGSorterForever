@@ -1,4 +1,4 @@
-## Unreleased
+## 1.1.1
 
 - Choose where Oak shows up on your quests. Options has separate switches for the quest log's right-click entry and for the quest tracker, including the small Oak icon in EllesmereUI's tracker.
 
