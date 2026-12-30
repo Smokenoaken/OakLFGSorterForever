@@ -34,7 +34,6 @@ addonTable.Patreons = {
     "Peter O'Toole",
     "George E",
     "Sparrowhawk Sr",
-    "Chris Garland",
     "Norving Gutierrez",
     "Symisch",
     "Alexander Hartwich",
