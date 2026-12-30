@@ -91,7 +91,8 @@ one is missing.
 - From a quest, or right-clicking a quest in the log, fills in the listing for it. The
   activity is matched by the zone or dungeon name the quest log files the quest under.
   Works in Blizzard's tracker too. EllesmereUI's custom tracker shows a small Oak button
-  beside each unfinished quest, through its public row API.
+  beside each unfinished quest, through its public row API. Show Oak in, under Options,
+  turns the quest log and the quest tracker on or off separately.
 - Quest names have to be typed in the note. `CreateListing` has a `questID` field, but
   Forever accepts it and then lists nothing, so Oak doesn't send it.
 - Whisper messages can use `{role}`, `{activity}`, `{level}`, `{class}`, and `{name}`.
