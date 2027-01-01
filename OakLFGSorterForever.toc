@@ -14,7 +14,9 @@ Supporters.lua
 Data.lua
 GearScore.lua
 Skin.lua
+Shell.lua
 UI.lua
+Theme.lua
 Listing.lua
 Ratings.lua
 Tutorial.lua

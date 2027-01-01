@@ -9,7 +9,8 @@ leader or invite a solo player using Forever's native group finder flow.
 ## Features
 
 - One sortable list with All, Groups, and Players filters.
-- Modern and classic looks, switchable in Options, with a choice of accent colors.
+- A modern look that matches OAK LFG Sorter on Retail and the OakUI window, with six styles,
+  twelve accent colors, and a see-through background. The classic look is still there.
 - Open party spots drawn on every group, and Whisper or Invite on every row.
 - Role, activity, level, zone, class, armor, playstyle, text, and new-player-friendly filtering.
 - A filter for groups with room for your whole group.
@@ -18,7 +19,7 @@ leader or invite a solo player using Forever's native group finder flow.
 - Listing notes on a full-width line of their own in each row.
 - Known scores in tooltips when the GearScore (Forever) addon is installed, with an optional sortable column.
 - Class-colored member names, levels, classes, and roles in tooltips.
-- Help: a menu of short topics that point at the real controls. Open it from the title bar.
+- Help: a menu of short topics that point at the real controls. Open it from the side of the window.
 - A pinned row for your own listing.
 - Private thumbs up or down and notes for players, with a recent players list and a question after dungeons.
 - Native whisper and invitation actions.
@@ -70,7 +71,7 @@ one is missing.
 - Options switches the role icons between outlined ones and Blizzard's.
 - Faded role icons are spots a group still needs. Listings larger than a party
   show role totals instead.
-- **Ratings** in the title bar lists recent players and everyone you've rated. Click a thumb
+- **Ratings** at the side of the window lists recent players and everyone you've rated. Click a thumb
   to rate, click it again to take it back, or click a name to add a note. You can also
   right-click a row in the list. Groups show their leader's rating.
 - Best rated first puts your thumbs up on top and thumbs down last.
@@ -102,12 +103,14 @@ one is missing.
 - Filters, Options, and the listing panel share a place to the right of the window, or to
   the left near the screen's right edge. They cover the list only when the screen is too
   narrow, or when Open panels beside the window is off in the Filters panel.
-- Options includes the look, accent color, window size, whisper message, Blizzard's
+- Theme includes the look, style, accent color, background opacity, and window size. Options
+  has a button for it in the classic look, which has no side navigation.
+- Options includes role icons, the whisper message, Blizzard's
   level filter, and an optional auto-open setting. Auto-open defaults off.
 
-The default window is 800 x 594 with nine pooled rows. Drag the title bar to
+The default window is 864 x 610 (800 x 594 in the classic look) with nine pooled rows. Drag the header or side to
 move it. Escape closes it when the search box does not have keyboard focus.
-Both looks share one layout: Skin.lua holds the colors and widgets, UI.lua the window, Listing.lua the listing panel, Ratings.lua the ratings.
+Both looks share one layout: Skin.lua holds the colors and widgets, Shell.lua the header and side navigation, UI.lua the window, Theme.lua the theme panel, Listing.lua the listing panel, Ratings.lua the ratings.
 
 ## Installation
 

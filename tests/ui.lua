@@ -2,7 +2,7 @@ local Oak, checks = {}, 0
 local function check(value, label) assert(value, label); checks = checks + 1 end
 local function noop() end
 local methods = {}
-for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetMaxLines", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks", "SetNumeric" }) do methods[key] = noop end
+for _, key in ipairs({ "SetFont", "SetJustifyH", "SetWordWrap", "SetMaxLines", "SetAllPoints", "SetColorTexture", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetVertexColor", "SetFrameStrata", "SetToplevel", "SetMovable", "SetClampedToScreen", "EnableMouse", "SetTitle", "SetTexture", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "ClearAllPoints", "SetAutoFocus", "SetMaxLetters", "ClearFocus", "EnableMouseWheel", "SetValueStep", "SetObeyStepOnDrag", "SetAtlas", "SetAlpha", "SetGradient", "SetTexCoord", "SetOrientation", "SetThumbTexture", "SetTextInsets", "SetFrameLevel", "SetClampRectInsets", "RegisterForClicks", "SetNumeric", "SetClipsChildren" }) do methods[key] = noop end
 local function object()
     return setmetatable({ scripts = {}, events = {}, shown = true, text = "", enabled = true }, { __index = methods })
 end
@@ -146,7 +146,7 @@ function menu:CreateRadio(label,selected,callback) menuItems[label]=callback; re
 MenuUtil={CreateContextMenu=function(owner, callback) callback(owner,menu) end}
 CreateColor=function(...) return {...} end
 GetCVarBool=function() return false end
-for _,name in ipairs({"Data","GearScore","Skin","UI","Listing","Ratings","Tutorial","Core","MinimapButton"}) do
+for _,name in ipairs({"Data","GearScore","Skin","Shell","UI","Theme","Listing","Ratings","Tutorial","Core","MinimapButton"}) do
     assert(loadfile(""..name..".lua"))("OakLFGSorterForever",Oak)
 end
 loader.scripts.OnEvent(loader,"ADDON_LOADED","OakLFGSorterForever")
@@ -174,7 +174,8 @@ combat = false
 Oak.OnEvent(nil, "PLAYER_REGEN_ENABLED")
 check(Oak.frame.native.enabled and Oak.frame.list.enabled and Oak.frame.notice.text == "", "Blizzard's finder is back after combat")
 check(#Oak.frame.rows==9,"fixed nine-row pool")
-check(Oak.frame.width==800 and Oak.frame.height==594,"frame dimensions")
+check(Oak.frame.width==800 and Oak.frame.height==610,"frame dimensions")
+check(Oak.db.accent == "GOLD" and Oak.frame.rail:IsShown() and not Oak.frame.titleBar:IsShown(), "modern look starts gold with the navigation rail")
 check(Oak.frame.empty.text:find("Choose a category",1,true),"initial empty state")
 check(Oak.frame.events.LFG_LIST_SEARCH_RESULTS_RECEIVED,"visible events registered")
 check(Oak.db.panelsBeside and Oak.panelSide == "right" and not Oak.frame.drawers.filters:IsShown(), "panels open beside the window by default, filters start closed")
@@ -224,7 +225,7 @@ check(not Oak.db.filtersOpen, "help does not leave filters open")
 Oak.db.panelsBeside = false
 Oak.LayoutDrawers()
 Pick("ratings")
-check(not Oak.panelSide and drawers.ratings:IsShown() and guide:IsShown() and guide.point[2] == 156, "help sits left of a panel that covers the list")
+check(not Oak.panelSide and drawers.ratings:IsShown() and guide:IsShown() and guide.point[2] == 156 and guide.point[3] == -92, "help sits left of a panel that covers the list")
 Oak.db.panelsBeside = true
 Oak.LayoutDrawers(); Oak.SyncTutorial()
 check(guide.point[2] == 456, "help sits beside a panel on the right")
@@ -279,8 +280,12 @@ Oak.InstallAutoOpen = noop
 local autoOpen = drawers.options.checks.autoOpen
 autoOpen.scripts.OnClick(autoOpen)
 check(Oak.db.autoOpen and autoOpen.checked, "auto-open toggles from options")
-drawers.options.scales[1.1].scripts.OnClick()
-check(Oak.db.scale == 1.1 and Oak.frame.scale == 1.1 and drawers.options.scales[1.1].active, "window size applies")
+drawers.options.theme.scripts.OnClick()
+local theme = drawers.theme
+check(theme:IsShown() and not drawers.options:IsShown(), "options lead to the theme panel")
+theme.scales[1.1].scripts.OnClick()
+check(Oak.db.scale == 1.1 and Oak.frame.scale == 1.1 and theme.scales[1.1].active, "window size applies")
+Oak.ShowOptions()
 local whisperBox, example = drawers.options.whisper, drawers.options.whisperExample
 whisperBox.SetCursorPosition = noop
 check(example:IsShown() and Oak.db.whispers.Group == "" and Oak.db.whispers.Player == "", "whispers start blank with an example on offer")
@@ -300,17 +305,46 @@ drawers.options.whisper:SetText("Join us")
 drawers.options.whisperTabs.Group.scripts.OnClick()
 check(drawers.options.whisper.text == "Hello" and Oak.db.whispers.Player == "Join us", "switching keeps both messages")
 Oak.db.whispers = { Group = "", Player = "" }
-local swatch = drawers.options.accents.teal
+Oak.ToggleDrawer("theme", true)
+local swatch = theme.accents.EMERALD
 swatch.scripts.OnClick(swatch)
-check(Oak.db.accent == "teal" and select(2, Oak.Color("accent")) > 0.8, "accent applies to modern look")
-drawers.options.looks.classic.scripts.OnClick()
-check(Oak.db.look == "classic" and drawers.options.looks.classic.active and not drawers.options.looks.modern.active, "classic look selected")
-check(not swatch:IsShown() and select(1, Oak.Color("accent")) == 1, "classic look keeps its own gold")
+check(Oak.db.accent == "EMERALD" and select(2, Oak.Color("accent")) > 0.8, "accent applies to modern look")
+theme.accents.CLASS.scripts.OnClick()
+check(select(1, Oak.Color("accent")) == 1 and select(2, Oak.Color("accent")) == 0.5, "class color follows your class")
+local picker
+ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) picker = info end, GetColorRGB = function() return 0.1, 0.2, 0.9 end }
+theme.accents.CUSTOM.scripts.OnClick()
+picker.swatchFunc()
+check(Oak.db.accent == "CUSTOM" and select(3, Oak.Color("accent")) == 0.9 and Oak.Color("primaryText") == 1, "picked color applies, with light text on a dark color")
+picker.cancelFunc()
+check(Oak.db.accent == "CLASS" and not Oak.db.customAccent, "canceling puts the old color back")
+swatch.scripts.OnClick(swatch)
+theme.styles.DUSK.scripts.OnClick()
+check(Oak.db.style == "DUSK" and theme.styles.DUSK.active and not theme.styles.OAK.active and select(3, Oak.Color("backing")) > 0.1, "style applies")
+theme.opacities[0.6].scripts.OnClick()
+check(Oak.looks.modern.window[1][4] == 0.6 and Oak.looks.modern.panel[1][4] == 1 and theme.opacities[0.6].active, "see-through background leaves panels over the list solid")
+check(drawers.theme.boxStyle == "panel", "a panel over the list is solid")
+theme.looks.classic.scripts.OnClick()
+check(Oak.db.look == "classic" and theme.looks.classic.active and not theme.looks.modern.active, "classic look selected")
+check(select(1, Oak.Color("accent")) == 1 and Oak.frame.height == 594 and Oak.frame.titleBar:IsShown() and not Oak.frame.rail:IsShown(), "classic look keeps its own gold and title bar")
 check(Oak.frame.category.point[2] == 74, "classic toolbar clears the round logo")
-drawers.options.looks.modern.scripts.OnClick()
-check(swatch:IsShown() and Oak.frame.category.point[2] == 14 and select(2, Oak.Color("accent")) > 0.8, "modern look restores accent")
+theme.looks.modern.scripts.OnClick()
+check(Oak.frame.height == 610 and Oak.frame.category.point[2] == 14 and select(2, Oak.Color("accent")) > 0.8, "modern look restores accent")
+-- The rail shows which page is open.
+local nav = Oak.frame.nav
+check(nav.theme.picked and not nav.browse.picked, "rail marks the open panel")
+nav.ratings.scripts.OnClick()
+check(nav.ratings.picked and drawers.ratings:IsShown() and not theme:IsShown(), "rail opens ratings")
+nav.help.scripts.OnClick()
+check(nav.help.picked and guide:IsShown(), "rail opens help")
+nav.browse.scripts.OnClick()
+check(nav.browse.picked and not guide:IsShown() and not drawers.ratings:IsShown(), "browse goes back to the list")
+nav.listing.scripts.OnClick()
+check(nav.listing.picked and drawers.listing:IsShown(), "rail opens the listing panel")
+nav.listing.scripts.OnClick()
+check(nav.browse.picked, "clicking it again closes the panel")
 Oak.ToggleDrawer("filters")
-check(drawers.filters:IsShown() and not drawers.options:IsShown(), "opening one drawer closes the other")
+check(drawers.filters:IsShown() and nav.browse.picked and not drawers.options:IsShown(), "opening one drawer closes the other")
 local beside = drawers.filters.checks.beside
 beside.scripts.OnClick(beside)
 check(Oak.db.panelsBeside and drawers.filters.point[3] == "BOTTOMRIGHT" and not drawers.filters.done:IsShown(), "panels open beside the window")
@@ -339,10 +373,13 @@ local function At(left, right, screen)
     UIParent.GetEffectiveScale, UIParent.GetWidth = function() return 1 end, function() return screen end
     Oak.LayoutDrawers()
 end
+for _, check_ in pairs(drawers.options.checks) do
+    check(-check_.point[3] + 56 + check_.height <= 594 - 37 - 16 - 28, "options end above the footer when the panel covers the list")
+end
 At(200, 1000, 1366)
 check(Oak.panelSide == "right" and insets[2] == 308, "panel opens on the right when it fits")
 At(560, 1360, 1366)
-check(Oak.panelSide == "left" and drawers.filters.point[3] == "BOTTOMLEFT" and insets[1] == -308, "panel opens on the left near the right edge")
+check(Oak.panelSide == "left" and drawers.filters.point[3] == "BOTTOMLEFT" and insets[1] == -372, "panel opens on the left near the right edge")
 At(280, 1080, 1366)
 check(Oak.panelSide == "right", "window slides over when neither side has room yet")
 At(100, 900, 1024)

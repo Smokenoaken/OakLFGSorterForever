@@ -33,12 +33,12 @@ local function Actions(outline, frame)
 end
 
 local function Tags(outline, frame)
-    outline:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -115)
-    outline:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -10, -143)
+    outline:SetPoint("TOPLEFT", frame.body, "TOPLEFT", 10, -115)
+    outline:SetPoint("BOTTOMRIGHT", frame.body, "TOPRIGHT", -10, -143)
 end
 
 local function Drawer(name) return function(frame) return frame.drawers[name] end end
-local filters, listing, ratings, options = Drawer("filters"), Drawer("listing"), Drawer("ratings"), Drawer("options")
+local filters, listing, ratings, options, theme = Drawer("filters"), Drawer("listing"), Drawer("ratings"), Drawer("options"), Drawer("theme")
 
 local pickDungeon = {
     title = "Choose what to run", x = 74, y = -92,
@@ -129,9 +129,9 @@ Oak.tutorialTopics = {
             outline = Around(function(frame) return ratings(frame).checks.best end, function(frame) return ratings(frame).checks.hide end) },
     } },
     { key = "options", label = "Make Oak your own", steps = {
-        { drawer = "options", title = "Pick a look", y = -52,
-            text = "Choose Modern or Classic. You can also change the window size and role icons below.",
-            outline = Around(function(frame) return options(frame).looks.modern end, function(frame) return options(frame).looks.classic end) },
+        { drawer = "theme", title = "Pick a look", y = -52,
+            text = "Choose Modern or Classic. The window size is at the bottom. Modern also has styles, accent colors, and a see-through background.",
+            outline = Around(function(frame) return theme(frame).looks.modern end, function(frame) return theme(frame).looks.classic end) },
         { drawer = "options", title = "Save a whisper", y = -270,
             text = "Write your usual message once and Whisper sends it right away. Leave this empty to type your own each time. Use example gives you a start.",
             outline = Around(function(frame) return options(frame).whisper end) },
@@ -232,7 +232,7 @@ end
 
 local function BuildPanel()
     local frame = Oak.frame
-    local panel = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    local panel = CreateFrame("Frame", nil, frame.body, "BackdropTemplate")
     Oak.tutorialPanel = panel
     panel:Hide()
     panel:SetFrameLevel(frame:GetFrameLevel() + 60)
@@ -283,7 +283,7 @@ local function BuildPanel()
     -- Finishing a topic stops the tutorial from opening by itself. Help is always there.
     Add("done", "Done", 82, -MARGIN, function()
         Oak.db.tutorial = false
-        Oak.notice = "Click Help at the top for more topics."
+        Oak.notice = "Click Help for more topics."
         Oak.CloseTutorial()
     end, "primary")
 end

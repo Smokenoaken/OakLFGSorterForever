@@ -375,6 +375,10 @@ loader:SetScript("OnEvent", function(self, _, name)
         if Oak.db.questLog == nil then Oak.db.questLog = true end
         if Oak.db.questTracker == nil then Oak.db.questTracker = true end
         if Oak.db.look ~= "classic" then Oak.db.look = "modern" end
+        -- Accents used to have their own names. Bronze has no match, so it becomes a picked color.
+        local renamed = { amber = "GOLD", bronze = "CUSTOM", teal = "EMERALD", sky = "SKY", silver = "LIGHT_GRAY" }
+        if Oak.db.accent == "bronze" then Oak.db.customAccent = { 0.863, 0.655, 0.498 } end
+        Oak.db.accent = renamed[Oak.db.accent or "amber"] or Oak.db.accent
         if Oak.db.roleIcons ~= "blizzard" then Oak.db.roleIcons = "outline" end
         -- Topics finished in Help. Someone who used an earlier version gets the new ones pointed out.
         if not Oak.db.learned then Oak.db.learned, Oak.db.helpNew = {}, Oak.db.tutorial ~= nil end

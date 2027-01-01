@@ -1,3 +1,12 @@
+## Next
+
+- New modern look that matches OAK LFG Sorter on Retail and the OakUI window: icons down the side for Browse, List, Ratings, Help, Theme, Links, and Options, a forest header, and flat rows.
+- New Theme panel with six styles, twelve accent colors including your class color or one you pick yourself, and a see-through background. Window size moved there too.
+- Your accent color carries over. If you never picked one, it is now Oak Gold.
+- The classic look keeps its title bar and colors. Switch in Theme, or from Options.
+- Options is shorter and easier to read.
+- Sharper logo, and a minimap button that is easier to read.
+
 ## 1.1.1
 
 - Choose where Oak shows up on your quests. Options has separate switches for the quest log's right-click entry and for the quest tracker, including the small Oak icon in EllesmereUI's tracker.
