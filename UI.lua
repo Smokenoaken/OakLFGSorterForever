@@ -1,4 +1,4 @@
-local _, Oak = ...
+local ADDON, Oak = ...
 local Text, Icon, RoleIcon, Button, Check = Oak.Text, Oak.Icon, Oak.RoleIcon, Oak.Button, Oak.Check
 local WIDTH, HEIGHT, MARGIN = 800, 594, 14
 -- The modern look has a taller header, and a navigation rail left of the frame.
@@ -925,6 +925,9 @@ function Oak.BuildUI()
     frame.notice = Text(frame.body, 13, "body", "RIGHT")
     frame.notice:SetPoint("LEFT", frame.native, "RIGHT", 12, 0)
     frame.notice:SetPoint("BOTTOMRIGHT", -MARGIN, 23)
+    frame.version = Text(frame.body, 11, "dim", "RIGHT")
+    frame.version:SetPoint("BOTTOMRIGHT", -MARGIN, 4)
+    frame.version:SetText("v" .. C_AddOns.GetAddOnMetadata(ADDON, "Version"))
     frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame), theme = Oak.BuildTheme(frame), listing = Oak.BuildListing(frame), ratings = Oak.BuildRatings(frame) }
 end
 

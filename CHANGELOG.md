@@ -4,6 +4,7 @@
 - New Theme panel with six styles, twelve accent colors including your class color or one you pick yourself, and a see-through background. Window size moved there too.
 - Your accent color carries over. If you never picked one, it is now Oak Gold.
 - The classic look keeps its title bar and colors. Switch in Theme, or from Options.
+- The addon's version is at the bottom right of the window.
 - Options is shorter and easier to read.
 - Sharper logo, and a minimap button that is easier to read.
 

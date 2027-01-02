@@ -83,7 +83,7 @@ C_Timer={After=function(_, callback) timers[#timers + 1] = callback end}
 local function RunTimers() local due = timers; timers = {}; for _, callback in ipairs(due) do callback() end end
 IsInRaid=function() return false end
 GetNumSubgroupMembers=function() return 0 end
-C_AddOns={IsAddOnLoaded=function() return finderLoaded end,LoadAddOn=function() assert(not combat, "finder loaded in combat"); finderLoaded = true; return true end}
+C_AddOns={IsAddOnLoaded=function() return finderLoaded end,GetAddOnMetadata=function(name, field) return name == "OakLFGSorterForever" and field == "Version" and "9.8.7" or nil end,LoadAddOn=function() assert(not combat, "finder loaded in combat"); finderLoaded = true; return true end}
 C_LFGList={
     GetFilteredSearchResults=function() return 0,{} end,
     GetSearchResultInfo=function() return nil end,
@@ -175,6 +175,7 @@ Oak.OnEvent(nil, "PLAYER_REGEN_ENABLED")
 check(Oak.frame.native.enabled and Oak.frame.list.enabled and Oak.frame.notice.text == "", "Blizzard's finder is back after combat")
 check(#Oak.frame.rows==9,"fixed nine-row pool")
 check(Oak.frame.width==800 and Oak.frame.height==610,"frame dimensions")
+check(Oak.frame.version.text == "v9.8.7", "version comes from the addon's own number")
 check(Oak.db.accent == "GOLD" and Oak.frame.rail:IsShown() and not Oak.frame.titleBar:IsShown(), "modern look starts gold with the navigation rail")
 check(Oak.frame.empty.text:find("Choose a category",1,true),"initial empty state")
 check(Oak.frame.events.LFG_LIST_SEARCH_RESULTS_RECEIVED,"visible events registered")
