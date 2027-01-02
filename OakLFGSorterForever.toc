@@ -2,7 +2,7 @@
 ## Title: |cffe03d02OAK|r LFG Sorter - Forever
 ## Notes: A compact, sortable browser for Forever players and groups.
 ## Author: Oakensoul
-## Version: 1.1.1
+## Version: 1.2.0
 ## X-Curse-Project-ID: 1729476
 ## X-Wago-ID: rNkg0BNa
 ## SavedVariables: OakLFGSorterForeverDB

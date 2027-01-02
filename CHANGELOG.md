@@ -1,4 +1,4 @@
-## Next
+## 1.2.0
 
 - New modern look that matches OAK LFG Sorter on Retail and the OakUI window: icons down the side for Browse, List, Ratings, Help, Theme, Links, and Options, a forest header, and flat rows.
 - New Theme panel with six styles, twelve accent colors including your class color or one you pick yourself, and a see-through background. Window size moved there too.

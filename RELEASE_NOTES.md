@@ -1,2 +1,7 @@
-- Choose where Oak shows up on your quests. Options now has separate switches for the quest log and the quest tracker. The tracker switch also covers the small Oak icon in EllesmereUI's tracker. Both start on, as before.
-- In Options, the two ways to open Oak, the LFG eye and Blizzard's browser, now share one row. They work the same as before.
+- New modern look that matches OAK LFG Sorter on Retail and the OakUI window: icons down the side for Browse, List, Ratings, Help, Theme, Links, and Options, a forest header, and flat rows.
+- New Theme panel with six styles, twelve accent colors including your class color or one you pick yourself, and a see-through background. Window size moved there too.
+- Your accent color carries over. If you never picked one, it is now Oak Gold.
+- The classic look keeps its title bar and colors. Switch in Theme, or from Options.
+- The addon's version is at the bottom right of the window.
+- Options is shorter and easier to read.
+- Sharper logo, and a minimap button that is easier to read.
