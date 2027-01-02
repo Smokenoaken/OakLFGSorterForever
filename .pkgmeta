@@ -3,6 +3,8 @@ manual-changelog: RELEASE_NOTES.md
 license-output: LICENSE
 ignore:
   - .github
+  - .claude
+  - CLAUDE.md
   - tests
   - tools
   - dist
