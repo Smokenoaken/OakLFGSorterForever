@@ -1,7 +1,8 @@
-local _, Oak = ...
+local ADDON, Oak = ...
 local Text, Icon, RoleIcon, Button, Check = Oak.Text, Oak.Icon, Oak.RoleIcon, Oak.Button, Oak.Check
-local LOGO = "Interface\\AddOns\\OakLFGSorterForever\\Media\\Logo.tga"
 local WIDTH, HEIGHT, MARGIN = 800, 594, 14
+-- The modern look has a taller header, and a navigation rail left of the frame.
+local CLASSIC_HEADER, MODERN_HEADER, RAIL_WIDTH = 38, 54, 64
 local ROWS, ROW_HEIGHT, LIST_TOP, HEADER_HEIGHT = 9, 40, 144, 26
 local DRAWER_WIDTH = 304
 local DOCK_GAP = 4
@@ -223,9 +224,7 @@ function Oak.ShowSupporters()
     panel:SetFrameStrata("TOOLTIP")
     panel:EnableMouse(true)
     Oak.Box(panel, "panel")
-    local title = Text(panel, 16, "text", "CENTER")
-    title:SetPoint("TOP", 0, -14)
-    title:SetText("Oak LFG Sorter supporters")
+    Oak.PanelHeader(panel, "Oak LFG Sorter supporters", function() panel:Hide() end)
     local body = Text(panel, 12, "body")
     body:SetPoint("TOPLEFT", 18, -44)
     body:SetPoint("TOPRIGHT", -18, -44)
@@ -380,6 +379,11 @@ local function MakeRow(parent, index)
     row:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - (index - 1) * ROW_HEIGHT)
     row.bg = row:CreateTexture(nil, "BACKGROUND")
     row.bg:SetAllPoints()
+    local line = row:CreateTexture(nil, "BORDER")
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    Oak.Paint(function() line:SetColorTexture(Oak.Color("rowLine")) end)
     row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
     row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.07)
     row.fields = {}
@@ -437,16 +441,20 @@ local function MakeRow(parent, index)
     return row
 end
 
+-- How far the window reaches past the frame's left edge.
+function Oak.RailWidth() return Oak.IsModern() and RAIL_WIDTH or 0 end
+
 -- Picks the side of the window with room for a panel, or nil to open it over the list.
 local function PanelSide(frame)
     local need, left, right = DRAWER_WIDTH + DOCK_GAP, frame:GetLeft(), frame:GetRight()
+    local rail = Oak.RailWidth()
     if not Oak.db.panelsBeside then return end
     if not left or not right then return "right" end
     local screen = UIParent:GetWidth() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
     if screen - right >= need then return "right" end
-    if left >= need then return "left" end
+    if left - rail >= need then return "left" end
     -- The game slides the window over to make room.
-    if screen >= WIDTH + need then return "right" end
+    if screen >= WIDTH + rail + need then return "right" end
 end
 
 local function OpenDrawer()
@@ -456,9 +464,9 @@ local function OpenDrawer()
 end
 
 function Oak.LayoutDrawers()
-    local frame = Oak.frame
+    local frame, rail = Oak.frame, Oak.RailWidth()
     -- An open panel keeps its side while the window moves.
-    frame:SetClampRectInsets(0, 0, 0, 0)
+    frame:SetClampRectInsets(-rail, 0, 0, 0)
     local side = PanelSide(frame)
     Oak.panelSide = side
     for _, drawer in pairs(frame.drawers) do
@@ -467,17 +475,20 @@ function Oak.LayoutDrawers()
             drawer:SetPoint("TOPLEFT", frame, "TOPRIGHT", DOCK_GAP, 0)
             drawer:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", DOCK_GAP, 0)
         elseif side == "left" then
-            drawer:SetPoint("TOPRIGHT", frame, "TOPLEFT", -DOCK_GAP, 0)
-            drawer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", -DOCK_GAP, 0)
+            drawer:SetPoint("TOPRIGHT", frame, "TOPLEFT", -rail - DOCK_GAP, 0)
+            drawer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", -rail - DOCK_GAP, 0)
         else
-            drawer:SetPoint("TOPRIGHT", 0, -37)
+            drawer:SetPoint("TOPRIGHT", 0, 1 - (Oak.IsModern() and MODERN_HEADER or CLASSIC_HEADER))
             drawer:SetPoint("BOTTOMRIGHT")
         end
+        -- Beside the window a panel is as see-through as the window. Over the list it is solid.
+        drawer.boxStyle = side and "dock" or "panel"
+        Oak.ColorBox(drawer)
     end
     -- Keep an open panel on screen together with the window.
     if side and OpenDrawer() then
         local extra = DRAWER_WIDTH + DOCK_GAP
-        frame:SetClampRectInsets(side == "left" and -extra or 0, side == "right" and extra or 0, 0, 0)
+        frame:SetClampRectInsets(side == "left" and -extra - rail or -rail, side == "right" and extra or 0, 0, 0)
     end
 end
 
@@ -506,25 +517,18 @@ function Oak.ShowOptions() Oak.ToggleDrawer("options", true) end
 function Oak.Drawer(frame, title)
     local drawer = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     drawer:Hide()
-    drawer:SetPoint("TOPRIGHT", 0, -37)
-    drawer:SetPoint("BOTTOMRIGHT")
     drawer:SetWidth(DRAWER_WIDTH)
     drawer:SetFrameLevel(frame:GetFrameLevel() + 40)
     drawer:EnableMouse(true)
     drawer:EnableMouseWheel(true)
     drawer:SetScript("OnMouseWheel", function() end)
     Oak.Box(drawer, "panel")
-    local heading = Text(drawer, 15, "text")
-    heading:SetPoint("TOPLEFT", MARGIN, -13)
-    heading:SetText(title)
-    drawer.title = heading
-    local close = Button(drawer, nil, 28, function() Oak.ToggleDrawer(drawer.name, false) end, { style = "plain", icon = "Close", iconSize = 13 })
-    close:SetPoint("TOPRIGHT", -8, -6)
+    drawer.title = Oak.PanelHeader(drawer, title, function() Oak.ToggleDrawer(drawer.name, false) end)
     return drawer
 end
 
 function Oak.Heading(parent, label, y)
-    local text = Text(parent, 12, "heading")
+    local text = Text(parent, 12, "section")
     text:SetPoint("TOPLEFT", MARGIN, y)
     text:SetText(label)
     return text
@@ -616,105 +620,26 @@ local whisperExamples = {
     Group = "Hi! {level} {class} {role} LFG {activity}",
     Player = "Hey {name}, want to join us for {activity}? We need a {role}.",
 }
-local previews = {
-    modern = { back = { 0.07, 0.09, 0.10 }, line = { 0.81, 0.84, 0.86 }, field = { 0.21, 0.25, 0.29 }, button = { 0.89, 0.68, 0.33 } },
-    classic = { back = { 0.11, 0.07, 0.03 }, line = { 1, 0.82, 0.20 }, field = { 0.65, 0.48, 0.22 }, button = { 0.56, 0.12, 0.08 } },
-}
-
-local function LookCard(parent, name, label)
-    local card = Button(parent, label, 134, function() Oak.SetLook(name) end, { height = 84 })
-    card.label:ClearAllPoints()
-    card.label:SetPoint("BOTTOM", 0, 8)
-    local function Block(layer, color, width, height, x, y)
-        local block = card:CreateTexture(nil, layer)
-        block:SetColorTexture(color[1], color[2], color[3], 1)
-        block:SetSize(width, height)
-        block:SetPoint("TOPLEFT", x, y)
-    end
-    local preview = previews[name]
-    Block("ARTWORK", preview.back, 118, 48, 8, -8)
-    Block("OVERLAY", preview.line, 50, 5, 15, -16)
-    Block("OVERLAY", preview.field, 66, 16, 15, -32)
-    Block("OVERLAY", preview.button, 30, 16, 89, -32)
-    return card
-end
-
 local function BuildOptions(frame)
     local drawer = Drawer(frame, "Options")
     drawer.name, drawer.checks = "options", {}
-    Heading(drawer, "Look", -48)
-    drawer.looks = { modern = LookCard(drawer, "modern", "Modern"), classic = LookCard(drawer, "classic", "Classic") }
-    drawer.looks.modern:SetPoint("TOPLEFT", MARGIN, -66)
-    drawer.looks.classic:SetPoint("TOPRIGHT", -MARGIN, -66)
-
-    drawer.accentHeading = Heading(drawer, "Accent color", -164)
-    drawer.accents = {}
-    for index, accent in ipairs(Oak.accents) do
-        local swatch = CreateFrame("Button", nil, drawer)
-        swatch:SetSize(32, 32)
-        swatch:SetPoint("TOPLEFT", MARGIN + (index - 1) * 40, -180)
-        swatch.ring = swatch:CreateTexture(nil, "BACKGROUND")
-        swatch.ring:SetAllPoints()
-        swatch.ring:SetColorTexture(1, 1, 1, 1)
-        local gap = swatch:CreateTexture(nil, "BORDER")
-        gap:SetPoint("TOPLEFT", 2, -2)
-        gap:SetPoint("BOTTOMRIGHT", -2, 2)
-        gap:SetColorTexture(0.1, 0.12, 0.145, 1)
-        local fill = swatch:CreateTexture(nil, "ARTWORK")
-        fill:SetPoint("TOPLEFT", 4, -4)
-        fill:SetPoint("BOTTOMRIGHT", -4, 4)
-        fill:SetColorTexture(accent.color[1], accent.color[2], accent.color[3], 1)
-        swatch:SetScript("OnClick", function()
-            Oak.db.accent = accent.key
-            Oak.ApplyLook()
-            Oak.Render()
-        end)
-        swatch:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(accent.label)
-            GameTooltip:Show()
-        end)
-        swatch:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        drawer.accents[accent.key] = swatch
-    end
-
-    -- Everything below the accent row moves up in the classic look, which has no accent choice.
-    local lower = CreateFrame("Frame", nil, drawer)
-    lower:SetSize(DRAWER_WIDTH, 286)
-    Oak.Paint(function()
-        local modern = Oak.db.look ~= "classic"
-        lower:ClearAllPoints()
-        lower:SetPoint("TOPLEFT", 0, modern and -218 or -164)
-        drawer.accentHeading:SetShown(modern)
-        for _, swatch in pairs(drawer.accents) do swatch:SetShown(modern) end
-    end)
-    Heading(lower, "Window size", 0)
-    drawer.scales = {}
-    for index, value in ipairs({ 0.8, 0.9, 1, 1.1, 1.2 }) do
-        local button = Button(lower, string.format("%d%%", value * 100), 52, function()
-            Oak.db.scale = value
-            Oak.frame:SetScale(value)
-            Oak.ApplyLook()
-            Oak.Render()
-        end)
-        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 56, -18)
-        drawer.scales[value] = button
-    end
-    Heading(lower, "Role icons", -56)
+    Heading(drawer, "Appearance", -48)
+    drawer.theme = Button(drawer, "Look, colors and size", DRAWER_WIDTH - MARGIN * 2, function() Oak.ToggleDrawer("theme", true) end, { icon = "Theme" })
+    drawer.theme:SetPoint("TOPLEFT", MARGIN, -66)
     drawer.roleIcons = {}
+    Heading(drawer, "Role icons", -106)
     for index, style in ipairs({ "outline", "blizzard" }) do
-        local button = Button(lower, style == "blizzard" and "Blizzard" or "Outline", 134, function()
-            Oak.db.roleIcons = style
-            Oak.ApplyLook()
-            Oak.Render()
-        end)
+        local button = Button(drawer, style == "blizzard" and "Blizzard" or "Outline", 134, function() Oak.SetTheme("roleIcons", style) end)
         for position, role in ipairs(Oak.roles) do
             RoleIcon(button, role, 15, style):SetPoint("LEFT", 8 + (position - 1) * 18, 0)
         end
         button.label:SetPoint("LEFT", 62, 0)
-        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 142, -74)
+        button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 142, -124)
         drawer.roleIcons[style] = button
     end
+    local lower = CreateFrame("Frame", nil, drawer)
+    lower:SetSize(DRAWER_WIDTH, 300)
+    lower:SetPoint("TOPLEFT", 0, -56)
     Heading(lower, "Whisper to", -117)
     drawer.whisperTabs, drawer.whisperKind = {}, "Group"
     for index, kind in ipairs({ "Group", "Player" }) do
@@ -754,7 +679,7 @@ local function BuildOptions(frame)
     help:SetText("If filled in, Whisper sends this right away. You can use {role} {activity} {level} {class} {name}.")
     -- The GearScore option only takes up room when that addon is installed.
     local hasScores = Oak.HasGearScore()
-    local firstCheck, checkStep = hasScores and -190 or -193, hasScores and 20 or 23
+    local firstCheck, checkStep = -206, hasScores and 27 or 29
     local function PlaceCheck(check, position) check:SetPoint("TOPLEFT", MARGIN, firstCheck - (position - 1) * checkStep) end
     -- Two related choices share a row, so everything stays above the buttons at the bottom,
     -- even when the panel covers the list and is shorter.
@@ -809,69 +734,18 @@ local function BuildOptions(frame)
     return drawer
 end
 
-local function BuildTitleBar(frame)
-    local bar = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    bar:SetPoint("TOPLEFT")
-    bar:SetPoint("TOPRIGHT")
-    bar:SetHeight(38)
-    Oak.Box(bar, "bar")
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    bar:SetScript("OnDragStart", function() frame:StartMoving() end)
-    bar:SetScript("OnDragStop", function()
-        frame:StopMovingOrSizing()
-        local point, _, relativePoint, x, y = frame:GetPoint()
-        Oak.db.position = { point, relativePoint, x, y }
-    end)
-    -- Sits above the bar so the round classic logo can overlap the toolbar.
-    local crest = CreateFrame("Frame", nil, frame)
-    crest:SetFrameLevel(bar:GetFrameLevel() + 5)
-    crest.logo = crest:CreateTexture(nil, "ARTWORK")
-    crest.logo:SetAllPoints()
-    crest.logo:SetTexture(LOGO)
-    local title = Text(bar, 15, "text")
-    title:SetText("|cffff5a3cOAK|r LFG Sorter - Forever")
-    Oak.Paint(function()
-        local modern = Oak.db.look ~= "classic"
-        crest:ClearAllPoints()
-        crest:SetSize(modern and 28 or 66, modern and 28 or 66)
-        crest:SetPoint("TOPLEFT", modern and 12 or 2, modern and -5 or -2)
-        title:ClearAllPoints()
-        title:SetPoint(modern and "LEFT" or "CENTER", modern and 48 or 0, 0)
-    end)
-    frame.close = Button(bar, nil, 28, function() frame:Hide() end, { style = "plain", icon = "Close", iconSize = 13 })
-    frame.close:SetPoint("RIGHT", -6, 0)
-    frame.options = Button(bar, "Options", 82, function() Oak.ToggleDrawer("options") end, { style = "plain", icon = "Options" })
-    frame.options:SetPoint("RIGHT", frame.close, "LEFT", -4, 0)
-    frame.ratings = Button(bar, "Ratings", 82, Oak.ToggleRatings, { style = "plain", icon = "ThumbUp" })
-    frame.ratings:SetPoint("RIGHT", frame.options, "LEFT", -4, 0)
-    frame.help = Button(bar, "Help", 66, Oak.ToggleTutorial, { style = "plain", icon = "Help" })
-    frame.help:SetPoint("RIGHT", frame.ratings, "LEFT", -4, 0)
-    -- Points people who used an earlier version to the new topics, until they open Help.
-    frame.help.dot = frame.help:CreateTexture(nil, "OVERLAY")
-    frame.help.dot:SetSize(7, 7)
-    frame.help.dot:SetPoint("TOPRIGHT", -1, -3)
-    Oak.Paint(function() frame.help.dot:SetColorTexture(Oak.Color("accent")) end)
-    frame.help:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Help")
-        GameTooltip:AddLine(self.dot:IsShown() and "Oak has new features. Click to see how they work." or "Short guides to everything Oak can do.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    frame.help:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
-
 local function BuildToolbar(frame)
-    frame.category = Button(frame, "Category", 128, Oak.ShowCategoryMenu, { arrow = true })
+    local body = frame.body
+    frame.category = Button(body, "Category", 128, Oak.ShowCategoryMenu, { arrow = true })
     Oak.Paint(function()
         frame.category:ClearAllPoints()
-        frame.category:SetPoint("TOPLEFT", Oak.db.look == "classic" and 74 or MARGIN, -48)
+        frame.category:SetPoint("TOPLEFT", Oak.IsModern() and MARGIN or 74, -48)
     end)
-    frame.activity = Button(frame, "All activities", 190, Oak.ShowActivityMenu, { arrow = true })
+    frame.activity = Button(body, "All activities", 190, Oak.ShowActivityMenu, { arrow = true })
     frame.activity:SetPoint("LEFT", frame.category, "RIGHT", 8, 0)
-    frame.refresh = Button(frame, "Refresh", 90, Oak.Search, { icon = "Refresh", iconSize = 15 })
+    frame.refresh = Button(body, "Refresh", 90, Oak.Search, { icon = "Refresh", iconSize = 15 })
     frame.refresh:SetPoint("TOPRIGHT", -MARGIN, -48)
-    frame.search = Oak.Input(frame, "Search name, activity, note or zone", 120)
+    frame.search = Oak.Input(body, "Search name, activity, note or zone", 120)
     frame.search:SetPoint("LEFT", frame.activity, "RIGHT", 8, 0)
     frame.search:SetPoint("RIGHT", frame.refresh, "LEFT", -8, 0)
     frame.search:SetScript("OnTextChanged", function(self)
@@ -882,23 +756,23 @@ local function BuildToolbar(frame)
 
     frame.kindButtons = {}
     for index, kind in ipairs({ "All", "Group", "Player" }) do
-        local button = Button(frame, kind, 84, function()
+        local button = Button(body, kind, 84, function()
             Oak.filters.kind = kind
             Oak.Refilter()
         end, { style = "tab" })
         button:SetPoint("TOPLEFT", MARGIN + (index - 1) * 86, -84)
         frame.kindButtons[kind] = button
     end
-    frame.roleLabel = Text(frame, 13, "dim", "RIGHT")
+    frame.roleLabel = Text(body, 13, "dim", "RIGHT")
     frame.roleLabel:SetPoint("TOPLEFT", 276, -91)
     frame.roleLabel:SetWidth(66)
     frame.roleButtons = {}
     for index, role in ipairs(Oak.roles) do
-        local button = Button(frame, roleNames[role], 82, function() Toggle(RoleFilter(), role) end, { role = role })
+        local button = Button(body, roleNames[role], 82, function() Toggle(RoleFilter(), role) end, { role = role })
         button:SetPoint("TOPLEFT", 350 + (index - 1) * 88, -84)
         frame.roleButtons[role] = button
     end
-    frame.filterButton = Button(frame, "Filters", 100, function() Oak.ToggleDrawer("filters") end, { style = "filter", icon = "Filter", iconSize = 14 })
+    frame.filterButton = Button(body, "Filters", 100, function() Oak.ToggleDrawer("filters") end, { style = "filter", icon = "Filter", iconSize = 14 })
     frame.filterButton:SetPoint("TOPRIGHT", -MARGIN, -84)
     frame.resetFilters = Button(frame.filterButton, nil, 26, Oak.ResetFilters, { style = "plain", icon = "Close", iconSize = 11 })
     frame.resetFilters:SetPoint("RIGHT", -1, 0)
@@ -909,16 +783,16 @@ local function BuildToolbar(frame)
     end)
     frame.resetFilters:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    frame.status = Text(frame, 12, "dim")
+    frame.status = Text(body, 12, "dim")
     frame.status:SetPoint("TOPLEFT", MARGIN + 2, -123)
     frame.chips = {}
     for index = 1, MAX_CHIPS do
-        frame.chips[index] = Button(frame, "", 60, function(self)
+        frame.chips[index] = Button(body, "", 60, function(self)
             self.tag.remove()
             Oak.Refilter()
         end, { height = 22, size = 12, textColor = "body" })
     end
-    frame.clearFilters = Button(frame, "Clear all", 62, Oak.ClearFilters, { style = "plain", height = 22, size = 12 })
+    frame.clearFilters = Button(body, "Clear all", 62, Oak.ClearFilters, { style = "plain", height = 22, size = 12 })
 end
 
 -- Makes room for the GearScore column, or gives its space back.
@@ -948,7 +822,7 @@ function Oak.ToggleGearScore()
 end
 
 local function BuildList(frame)
-    local list = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    local list = CreateFrame("Frame", nil, frame.body, "BackdropTemplate")
     frame.listing = list
     list:SetPoint("TOPLEFT", MARGIN, -LIST_TOP)
     list:SetSize(WIDTH - MARGIN * 2, HEADER_HEIGHT + ROWS * ROW_HEIGHT + 2)
@@ -993,8 +867,10 @@ local function BuildList(frame)
     thumb:SetSize(6, 60)
     scroll:SetThumbTexture(thumb)
     Oak.Paint(function(current)
-        local color = current.control[2]
-        thumb:SetColorTexture(color[1], color[2], color[3], 1)
+        local modern = current == Oak.looks.modern
+        local color = modern and current.accent or current.control[2]
+        thumb:SetColorTexture(color[1], color[2], color[3], modern and 0.55 or 1)
+        thumb:SetWidth(modern and 4 or 6)
     end)
     scroll:SetMinMaxValues(0, 0)
     scroll:SetValueStep(1)
@@ -1013,7 +889,7 @@ function Oak.BuildUI()
     local frame = CreateFrame("Frame", "OakLFGSorterForeverFrame", UIParent, "BackdropTemplate")
     Oak.frame = frame
     frame:Hide()
-    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetWidth(WIDTH)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
@@ -1021,7 +897,6 @@ function Oak.BuildUI()
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetScale(Oak.db.scale)
-    Oak.Box(frame, "window")
     if Oak.db.position then
         local p = Oak.db.position
         frame:ClearAllPoints()
@@ -1032,17 +907,28 @@ function Oak.BuildUI()
     frame:SetScript("OnHide", Oak.OnHide)
     frame:SetScript("OnEvent", Oak.OnEvent)
 
-    BuildTitleBar(frame)
+    -- The list and its controls. The modern look moves them down below its taller header.
+    frame.body = CreateFrame("Frame", nil, frame)
+    frame.body:SetPoint("BOTTOMRIGHT")
+    Oak.BuildShell(frame, RAIL_WIDTH, MODERN_HEADER, CLASSIC_HEADER)
+    Oak.Paint(function(current)
+        local shift = current == Oak.looks.modern and MODERN_HEADER - CLASSIC_HEADER or 0
+        frame:SetHeight(HEIGHT + shift)
+        frame.body:SetPoint("TOPLEFT", 0, -shift)
+    end)
     BuildToolbar(frame)
     BuildList(frame)
-    frame.list = Button(frame, "List yourself", 124, function() Oak.ToggleDrawer("listing") end, { style = "primary" })
+    frame.list = Button(frame.body, "List yourself", 124, function() Oak.ToggleDrawer("listing") end, { style = "primary", icon = "Plus" })
     frame.list:SetPoint("BOTTOMLEFT", MARGIN, 16)
-    frame.native = Button(frame, "Blizzard's finder", 124, function() Oak.OpenNative(2) end)
+    frame.native = Button(frame.body, "Blizzard's finder", 124, function() Oak.OpenNative(2) end)
     frame.native:SetPoint("LEFT", frame.list, "RIGHT", 8, 0)
-    frame.notice = Text(frame, 13, "body", "RIGHT")
+    frame.notice = Text(frame.body, 13, "body", "RIGHT")
     frame.notice:SetPoint("LEFT", frame.native, "RIGHT", 12, 0)
     frame.notice:SetPoint("BOTTOMRIGHT", -MARGIN, 23)
-    frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame), listing = Oak.BuildListing(frame), ratings = Oak.BuildRatings(frame) }
+    frame.version = Text(frame.body, 11, "dim", "RIGHT")
+    frame.version:SetPoint("BOTTOMRIGHT", -MARGIN, 4)
+    frame.version:SetText("v" .. C_AddOns.GetAddOnMetadata(ADDON, "Version"))
+    frame.drawers = { filters = BuildFilters(frame), options = BuildOptions(frame), theme = Oak.BuildTheme(frame), listing = Oak.BuildListing(frame), ratings = Oak.BuildRatings(frame) }
 end
 
 local function RenderRoles(row, result)
@@ -1229,7 +1115,7 @@ function Oak.Render()
     frame.kindButtons.Group.label:SetText("Groups " .. Oak.loadedGroups)
     frame.kindButtons.Player.label:SetText("Players " .. Oak.loadedPlayers)
     for key, button in pairs(frame.kindButtons) do Oak.SetActive(button, filters.kind == key) end
-    frame.help.dot:SetShown(Oak.db.helpNew and not Oak.db.helpSeen or false)
+    Oak.RenderShell(info and info.name or "Find a group")
     frame.roleLabel:SetText(filters.kind == "Player" and "I need a" or "I can play")
     local roles = RoleFilter()
     for role, button in pairs(frame.roleButtons) do Oak.SetActive(button, roles[role]) end
@@ -1268,14 +1154,12 @@ function Oak.Render()
     end
     if frame.drawers.options:IsShown() then
         local drawer = frame.drawers.options
-        for name, card in pairs(drawer.looks) do Oak.SetActive(card, Oak.db.look == name) end
-        for key, swatch in pairs(drawer.accents) do swatch.ring:SetAlpha((Oak.db.accent or "amber") == key and 1 or 0) end
         for style, button in pairs(drawer.roleIcons) do Oak.SetActive(button, Oak.db.roleIcons == style) end
         for kind, tab in pairs(drawer.whisperTabs) do Oak.SetActive(tab, drawer.whisperKind == kind) end
-        for value, button in pairs(drawer.scales) do Oak.SetActive(button, Oak.db.scale == value) end
         for _, check in pairs(drawer.checks) do check:Refresh() end
     end
 
+    Oak.RenderTheme()
     Oak.RenderListing()
     Oak.RenderRatings()
 
